@@ -1,4 +1,10 @@
-# Secretos y credenciales
+# =====================================================================
+# Sentinel Analytics EC — .gitignore
+# Solo se versiona lo necesario para compilar, desplegar y ejecutar
+# `make test` / `make verify`. Nada de secretos, datos ni artefactos.
+# =====================================================================
+
+# --- Secretos y credenciales ------------------------------------------
 .env
 .env.*
 !.env.example
@@ -7,20 +13,68 @@ config/.admin_pass
 config/certs/
 *.pem
 *.key
-*.mmdb
+*.crt
+*.csr
+*.p12
+*.pfx
+*.jks
+id_rsa*
+id_ed25519*
 
-# Datos de ejecución (contienen IPs y eventos)
+# --- Datos de ejecución (IPs, usuarios, eventos: datos personales) ----
 data/
 logs/
+*.log
 *.db
 *.db-shm
 *.db-wal
+*.db-journal
+*.sqlite
+*.sqlite3
+*.sql
+*.dump
+*.bak
+*.backup
+*.csv
+!**/testdata/**/*.csv
+*.mmdb
 
-# Documentos internos (no se suben)
+# --- Documentos internos (no se suben) --------------------------------
 research/
 
-# Compilados y paquetes generados
+# --- Configuración de agentes/IA locales (no necesaria para tests) ---
+.opencode/
+opencode.json
+.claude/
+.agents/
+CLAUDE.local.md
+
+# --- Compilados y paquetes generados ----------------------------------
 /sentinel
+/sentinel.exe
 dist/
 frontend/dist/
 node_modules/
+*.test
+*.out
+coverage/
+coverage.*
+*.tsbuildinfo
+.vite/
+
+# --- Python (scripts/simulate_attacks.py) -----------------------------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# --- Editores y sistema operativo -------------------------------------
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+*:Zone.Identifier

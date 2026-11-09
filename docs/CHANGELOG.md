@@ -7,6 +7,16 @@ Formato basado en Keep a Changelog, sin promesa estricta de semver.
 
 ---
 
+## [Unreleased] — 2026-11-09
+
+### Cambiado
+- `.gitignore` endurecido: excluye certificados/llaves (`*.crt`, `*.p12`…),
+  volcados y backups (`*.sql`, `*.bak`, `*.sqlite*`, `*.csv`), logs, artefactos
+  de build/test/cobertura, caches de Python, editores/SO y config local de
+  agentes IA.
+- `.opencode/` y `opencode.json` dejan de versionarse en el repositorio remoto
+  (siguen existiendo en local; no son necesarios para compilar ni para `make test`).
+
 ## [Unreleased] — 2026-10-27
 
 ### Añadido

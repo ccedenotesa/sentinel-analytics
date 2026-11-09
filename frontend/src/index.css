@@ -1,0 +1,253 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Fondos */
+  --bg-app: #050A18;
+  --bg-panel: #0B1224;
+  --bg-panel-raised: #0F1A33;
+  --border-subtle: #1B2A4D;
+
+  /* Severidad (theme/chart.ts) */
+  --sev-critical: #FF4444;
+  --sev-high: #FF8C00;
+  --sev-medium: #F5C542;
+  --sev-low: #22C55E;
+  --sev-info: #33B1E5;
+
+  /* Acento */
+  --accent: #33B1E5;
+  --accent-glow: rgba(51, 177, 229, 0.45);
+
+  /* Texto */
+  --text-primary: #FFFFFF;
+  --text-secondary: #9FB0D0;
+  --text-muted: #5F6F94;
+
+  /* Forma */
+  --radius-panel: 12px;
+  --radius-chip: 6px;
+  --gap: 14px;
+
+  /* Tipografía */
+  --font-ui: "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "IBM Plex Mono", monospace;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-panel);
+  padding: 16px;
+}
+
+.panel__title {
+  font: 600 11px/1 var(--font-ui);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Entrada de alertas */
+@keyframes alert-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.alert-card {
+  animation: alert-in 180ms ease-out;
+}
+
+@keyframes critical-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 68, 68, 0.35);
+  }
+  100% {
+    box-shadow: 0 0 0 8px rgba(255, 68, 68, 0);
+  }
+}
+
+.critical-alert {
+  animation: alert-in 180ms ease-out, critical-pulse 1s ease-out 1;
+}
+
+/* Compatibilidad con la tabla y banners existentes */
+@keyframes feed-fade-in {
+  from {
+    opacity: 0;
+    background-color: rgba(51, 177, 229, 0.12);
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    background-color: transparent;
+    transform: translateY(0);
+  }
+}
+
+.animate-feed-in {
+  animation: feed-fade-in 0.6s ease-out;
+}
+
+/* Shimmer skeleton */
+@keyframes shimmer {
+  0% {
+    background-position: -468px 0;
+  }
+  100% {
+    background-position: 468px 0;
+  }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, #0F1A33 25%, #1B2A4D 37%, #0F1A33 63%);
+  background-size: 936px 104px;
+  animation: shimmer 1.4s ease infinite;
+}
+
+/* Pulso del indicador en vivo */
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.4);
+  }
+  70% {
+    box-shadow: 0 0 0 6px rgba(34, 197, 94, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(34, 197, 94, 0);
+  }
+}
+
+.pulse-ring-live {
+  animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-panel);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-subtle);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #2A3D6B;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Impresión del RAT LOPDP: solo el registro sale en papel/PDF */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  body,
+  #root,
+  #root > div,
+  #root > div > div,
+  main {
+    background: #ffffff !important;
+    color: #000000 !important;
+    min-height: 0 !important;
+  }
+
+  #root > div > aside,
+  #root > div > div > header,
+  #root > div > div > footer {
+    display: none !important;
+  }
+
+  main {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  main > div > :not(.rat-print) {
+    display: none !important;
+  }
+
+  .rat-print {
+    display: block !important;
+  }
+
+  .rat-print .panel {
+    border: 0 !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+  }
+
+  .rat-print * {
+    background: transparent !important;
+    color: #000000 !important;
+    border-color: #000000 !important;
+    visibility: visible !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .rat-print thead tr {
+    background: #e5e7eb !important;
+  }
+
+  .rat-print table {
+    min-width: 0 !important;
+    width: 100% !important;
+    font-size: 9pt !important;
+  }
+
+  .rat-print tr {
+    break-inside: avoid;
+  }
+}

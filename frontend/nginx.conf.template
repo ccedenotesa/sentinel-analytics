@@ -1,0 +1,61 @@
+limit_req_zone $binary_remote_addr zone=login:10m rate=30r/m;
+limit_req_status 429;
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name _;
+
+    server_tokens off;
+
+    ssl_certificate /etc/nginx/certs/cert.pem;
+    ssl_certificate_key /etc/nginx/certs/key.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers on;
+    ssl_ciphers HIGH:!aNULL:!MD5;
+
+    # Basic Auth across the entire server
+    auth_basic "Sentinel Analytics EC - Restricted Access";
+    auth_basic_user_file /etc/nginx/.htpasswd;
+
+    # Security Headers
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header Content-Security-Policy "default-src 'self'; connect-src 'self' wss:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:" always;
+
+    # Rate limiting on entrypoint
+    location / {
+        limit_req zone=login burst=20 nodelay;
+        root /usr/share/nginx/html;
+        try_files $uri $uri/ /index.html;
+    }
+
+    # API Proxy with Bearer Token Injection
+    location /api/ {
+        proxy_pass http://sentinel-backend:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header Authorization "Bearer ${SENTINEL_API_TOKEN}";
+    }
+
+    # WebSocket Proxy for alerts
+    location = /api/alerts/ws {
+        proxy_pass http://sentinel-backend:8080;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header Authorization "Bearer ${SENTINEL_API_TOKEN}";
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+}

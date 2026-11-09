@@ -1,0 +1,15 @@
+.git
+.env
+.env.*
+.agents
+.opencode
+config
+data
+docs
+frontend
+logs
+research
+scripts
+sentinel
+Makefile
+*.md

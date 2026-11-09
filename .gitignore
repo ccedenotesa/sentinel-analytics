@@ -1,0 +1,26 @@
+# Secretos y credenciales
+.env
+.env.*
+!.env.example
+config/.htpasswd
+config/.admin_pass
+config/certs/
+*.pem
+*.key
+*.mmdb
+
+# Datos de ejecución (contienen IPs y eventos)
+data/
+logs/
+*.db
+*.db-shm
+*.db-wal
+
+# Documentos internos (no se suben)
+research/
+
+# Compilados y paquetes generados
+/sentinel
+dist/
+frontend/dist/
+node_modules/

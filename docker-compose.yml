@@ -1,0 +1,79 @@
+services:
+  sentinel-backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: sentinel-backend
+    restart: unless-stopped
+    user: "0:0"
+    expose:
+      - "8080"
+    env_file:
+      - .env
+    environment:
+      - SENTINEL_LOG_DIR=/app/logs
+      - SENTINEL_DB_PATH=/app/data/sentinel.db
+      - SENTINEL_GEOIP_PATH=/app/config/GeoLite2-City.mmdb
+      - SENTINEL_API_ADDR=:8080
+      - SENTINEL_ALLOWED_ORIGINS=${SENTINEL_ALLOWED_ORIGINS:-https://localhost:8443}
+    volumes:
+      - ./logs:/app/logs:ro
+      - ./data:/app/data
+      - ./config:/app/config:ro
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/api/health | grep -q '\"status\":\"ok\"' || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    depends_on:
+      - rsyslog
+    networks:
+      - sentinel-network
+
+  sentinel-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: sentinel-frontend
+    restart: unless-stopped
+    ports:
+      - "${SENTINEL_BIND_IP:-127.0.0.1}:${SENTINEL_HTTPS_PORT:-8443}:443"
+    env_file:
+      - .env
+    environment:
+      - SENTINEL_API_TOKEN=${SENTINEL_API_TOKEN:?SENTINEL_API_TOKEN is required. Run make secrets first.}
+    volumes:
+      - ./config/.htpasswd:/etc/nginx/.htpasswd:ro
+      - ./config/certs:/etc/nginx/certs:ro
+    depends_on:
+      - sentinel-backend
+    networks:
+      - sentinel-network
+
+  rsyslog:
+    image: balabit/syslog-ng:latest
+    container_name: rsyslog
+    restart: unless-stopped
+    # Exponga 514 solo en la interfaz y red necesarias. En producción use firewall/VPN.
+    ports:
+      - "${SENTINEL_SYSLOG_BIND_IP:-127.0.0.1}:${SENTINEL_SYSLOG_PORT:-514}:514/udp"
+      - "${SENTINEL_SYSLOG_BIND_IP:-127.0.0.1}:${SENTINEL_SYSLOG_PORT:-514}:514/tcp"
+    volumes:
+      - ./logs:/var/log/remote
+      - ./config/syslog-ng.conf:/etc/syslog-ng/syslog-ng.conf:ro
+    networks:
+      - sentinel-network
+
+networks:
+  sentinel-network:
+    driver: bridge
+
+volumes:
+  sentinel-data:

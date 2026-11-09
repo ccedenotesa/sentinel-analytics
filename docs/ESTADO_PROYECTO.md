@@ -1,0 +1,187 @@
+# Estado del Proyecto — Sentinel Analytics EC
+
+**Última actualización:** 2026-10-27  
+**Versión:** 2.1.1  
+**Alcance de esta fase:** adaptación del diseño Stitch, shell con sidebar, cuarta
+vista Eventos, KPIs exactos, auditoría/exportación y RAT LOPDP imprimible.
+
+No hay repositorio Git. El historial vive en `docs/CHANGELOG.md`.
+
+---
+
+## 1. Resumen ejecutivo
+
+El sistema funciona en Docker local: dashboard React servido por nginx con TLS,
+Basic Auth y rate limit; backend Go interno en `:8080`; SQLite WAL; syslog-ng en
+`:514`; WebSocket autenticado con allowlist de origen. La versión `2.1.0` se
+expone en `/api/health` y en el footer del dashboard.
+
+La documentación fue corregida para dejar de describir puertos, variables y
+topologías que ya no existen. El siguiente hito es validar el manual en dos VMs
+reales (Ubuntu 24.04 y Windows Server 2022) y cerrar los pendientes de operación.
+
+---
+
+## 2. Completado
+
+### Aplicación
+
+- Backend Go con pipeline syslog → parser → GeoIP → severidad → SQLite →
+  alertas → WebSocket.
+- Parser Linux para `sshd`, `sudo` y `su`, con tests y benchmarks.
+- SQLite WAL, índices, inserción por lotes y consultas de eventos, top IPs,
+  heatmap y conteo reciente.
+- API REST con Bearer; health sin auth; WebSocket con Bearer + Origin allowlist.
+- Frontend React con shell responsive y 4 vistas: dashboard, eventos,
+  simulación y LOPDP.
+- Sidebar colapsable con persistencia en `localStorage`; drawer móvil con
+  overlay, `Escape` y foco al cierre.
+- KPIs exactos desde `/api/stats/summary`; separación entre eventos críticos
+  (DB) y alertas críticas (WebSocket).
+- Vista Eventos con búsqueda, filtros, paginación server-side, `X-Total-Count`,
+  detalle `raw_line` y exportación CSV/JSON (máx. 10.000).
+- RAT LOPDP imprimible en A4 con `window.print()` y CSS print, sin librería PDF.
+- Favicon local `public/sentinel.svg`; sin hotlink de marca.
+- Estados de WebSocket `online/reconnecting/offline` con backoff y reconexión
+  manual.
+- Health tipado con `service` y `version`; footer `v2.1.0`.
+- Tests de parser, auth, health, heatmap, summary, filtros, `X-Total-Count` y export; build y lint de frontend.
+
+### Seguridad y despliegue
+
+- nginx con TLS, Basic Auth, rate limit, headers de seguridad y proxy
+  same-origin.
+- Token Bearer inyectado por nginx; no viaja al navegador.
+- Backend sin puerto publicado al host.
+- `make secrets` genera `.env`, htpasswd y certificado con SAN configurable.
+- Bindings parametrizados para HTTPS y syslog.
+- `make doctor`, `make smoke`, `make verify`, `make verify-full`.
+- `make check-docs` y `make check-secrets`.
+- `make context` genera bundle sanitizado para ChatGPT/Claude/Gemini.
+- Manual dual Ubuntu/Windows con laboratorio y producción.
+
+### Documentación
+
+- `AGENTS.md` actualizado a la realidad 2.1.0.
+- `docs/TECHNICAL.md` corregido: puertos, variables, TLS, CORS, auth, límites.
+- `docs/DECISIONES.md` con ADR de topología dual, WSL2/Hyper-V, TLS y token.
+- `docs/HARNESS.md` con guides, sensors, human gates y contrato de tarea.
+- `docs/CUMPLIMIENTO_LOPDP.md` con matriz legal.
+- `.opencode/agents/cumplimiento-regulatorio.md` (subagente read-only).
+- `docs/MANUAL_DESPLIEGUE_VM.md` con Ubuntu y Windows Server.
+- `docs/chat/CONTEXT_PACK.md` y `docs/chat/PROMPTS.md`.
+- `frontend/README.md` y `.env.example` corregidos.
+
+---
+
+## 3. Verificación ejecutada
+
+Evidencia local (2026-10-26, `make verify`):
+
+| Sensor | Resultado |
+|---|---|
+| `go test ./cmd/... ./internal/... -count=1` | PASS (api, parser, storage) |
+| `go vet ./...` | PASS |
+| `npm run build` | PASS; warning: bundle 1.37 MB (gzip 454 kB) |
+| `npm run lint` | PASS |
+| `docker compose config -q` | PASS |
+| `make check-docs` | PASS |
+| `make check-secrets` | PASS (0 warnings) |
+| `make verify` | PASS completo |
+
+Evidencia previa (2026-10-25): `make doctor` 29 OK / 3 warnings, `make smoke`
+10/10 y `make context` 344K. **No se repitieron smoke/doctor el 2026-10-26**;
+hacerlo si se validan Docker, nginx o una VM limpia. No sustituyas esta tabla por
+una afirmación: si vuelves a cambiar código o configuración, ejecuta los
+sensores otra vez.
+
+---
+
+## 4. En progreso
+
+- Validación visual de la nueva UI en navegadores/dispositivos reales (no hay
+  sensor automatizado de layout).
+- Prueba del bundle de Chat en un modelo externo y revisión de fugas.
+- Validación del manual Ubuntu en una VM limpia.
+- Validación del manual Windows Server en VM real (WSL2 y Hyper-V).
+- Ensayo de backup/restore y rotación de secretos en VM limpia.
+
+---
+
+## 5. Pendientes y riesgos
+
+### Alto
+
+1. **Windows Server no validado.** WSL2, systemd, Docker Engine, portproxy,
+   firewall y Hyper-V están documentados, no probados en hardware real.
+2. **TLS/origin remoto.** Un SAN incompleto o un origin con barra final rompe el
+   dashboard o el WebSocket. El manual lo cubre; falta prueba en VM.
+3. **Backups/restore no probados.** SQLite WAL exige detener el backend o usar
+   `.backup`; el procedimiento debe ensayarse en una VM limpia.
+4. **Duplicados por reinicio.** El watcher guarda offsets en memoria. La DB local
+   contiene eventos simulados duplicados. No se corrige en esta fase.
+5. **Producción sin MFA/VPN.** Basic Auth es una barrera, no autenticación
+   multifactor. Producción requiere VPN/SSO/MFA y TLS real.
+
+### Medio
+
+6. **Parser solo Linux.** No procesa Windows Event Log ni logs de aplicaciones.
+7. **Sin TTL automático.** Los 90 días son política; la purga es manual.
+8. **`SENTINEL_WORKERS` no paraleliza.** El pipeline actual es secuencial.
+9. **Timestamps del parser.** `auth.log` no trae año y el parser usa `time.Parse`
+   sin zona horaria; los timestamps quedan en UTC. Revisar antes de producción.
+10. **`StatsPortTraffic` sin endpoint.** Modelo definido, no expuesto.
+11. **Bundle frontend >500 kB.** 1.37 MB minificado / 454 kB gzip; sin code-splitting.
+12. **GeoLite2 manual.** Sin el archivo no hay país/ciudad.
+13. **Puerto 514 sin autenticación.** Restringir por red/VPN.
+14. **Sin Git.** El changelog manual es la única historia; el rollback depende de
+    copias del árbol y de la DB.
+15. **Sin validación comercial.** No hay piloto con una PYME.
+
+### Bajo
+
+16. **WSL2 IP dinámica.** Requiere portproxy y tarea de arranque; no es producción.
+17. **Syslog UDP en WSL2.** El portproxy no es fiable para UDP.
+18. **Reloj.** WSL puede desviarse tras suspensión; afecta timestamps y TLS.
+19. **Contraseña de laboratorio en archivo.** `config/.admin_pass` es 600; no debe
+    copiarse ni adjuntarse a chats.
+
+---
+
+## 6. Supuestos vigentes
+
+- Ubuntu 24.04 LTS para la VM Linux.
+- Windows Server 2022 con Desktop Experience para la VM Windows.
+- WSL2 + Ubuntu 22.04 + Docker Engine para laboratorio Windows.
+- Hyper-V + Ubuntu 24.04 como ruta recomendada de producción Windows.
+- No se usa Docker Desktop.
+- Cada VM es una instancia independiente; no hay clustering ni DB compartida.
+- Laboratorio con certificado autofirmado; producción con TLS real.
+- El puerto 8443 es el acceso de usuario; 514 es solo para fuentes de logs.
+- El backend nunca se publica en 8080.
+
+---
+
+## 7. Próximos pasos
+
+1. Ejecutar `make doctor` en la VM Ubuntu limpia.
+2. Validar acceso desde otra VM: DNS/hosts, TLS, origin y smoke remoto.
+3. Probar backup, restore, purga y rotación de secretos.
+4. Validar Windows Server WSL2 en VM real y documentar desviaciones.
+5. Validar Hyper-V con Ubuntu 24.04 como ruta de producción.
+6. Revisar el bundle `make context` y consultar un modelo externo.
+7. Decidir si se corrige el TTL, los offsets persistentes y el parser Windows.
+8. Revisión legal LOPDP antes del primer cliente real.
+
+---
+
+## 8. Criterio de cierre de esta fase
+
+- [x] `make verify` en verde (2026-10-26).
+- [x] `make smoke` 10/10 en local (2026-10-25).
+- [ ] `make doctor` sin fallos en Ubuntu (local WSL2: 29 OK, 3 warnings).
+- [ ] Manual Ubuntu ejecutado en VM limpia.
+- [ ] Manual Windows ejecutado o marcado explícitamente como no validado.
+- [ ] Bundle de Chat sin secretos y con checksums.
+- [ ] Changelog y estado actualizados con evidencia.
+- [ ] Riesgos altos con dueño y siguiente acción.

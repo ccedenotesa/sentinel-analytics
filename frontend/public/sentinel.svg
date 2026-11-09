@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Sentinel Analytics EC">
+  <rect width="64" height="64" rx="14" fill="#050A18"/>
+  <path d="M32 9 51 16v14c0 11.6-7.9 21.7-19 25-11.1-3.3-19-13.4-19-25V16L32 9Z" fill="#0B1224" stroke="#33B1E5" stroke-width="3"/>
+  <path d="M20 33h7l3-7 5 15 3-8h6" fill="none" stroke="#33B1E5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -45,7 +45,14 @@ SENTINEL_BIND_IP=192.168.56.21
 SENTINEL_HTTPS_PORT=8443
 SENTINEL_SYSLOG_BIND_IP=192.168.56.21
 SENTINEL_SYSLOG_PORT=514
+SENTINEL_UID=1000   # id -u del usuario que despliega
+SENTINEL_GID=1000   # id -g
 ```
+
+El backend corre sin root con `SENTINEL_UID:SENTINEL_GID`. `make up` ejecuta
+`scripts/fix-perms.sh`, que deja `data/` en 700 (DB 600) y `logs/` en 750; si
+encuentra archivos de root (instalaciones anteriores) hace `chown` con un
+contenedor efímero.
 
 `SENTINEL_TLS_HOSTS` solo lo usa `scripts/gen-secrets.sh`, no el runtime. No es
 necesario dejarlo en `.env`, pero puedes conservarlo como documentación.
@@ -883,7 +890,7 @@ línea syslog completa con `nc`. El parser necesita el prefijo `sshd[<pid>]:`.
 
 - No ejecutes `sqlite3` contra la DB mientras el backend escribe.
 - Detén el backend para backup/purga.
-- Revisa permisos de `data/` y espacio en disco.
+- Revisa permisos de `data/` (`make fix-perms`; `SENTINEL_UID` debe ser dueño) y espacio en disco.
 
 ### GeoLite2 ausente
 

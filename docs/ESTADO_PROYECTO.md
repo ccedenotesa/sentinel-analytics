@@ -147,6 +147,9 @@ sensores otra vez.
 18. **Reloj.** WSL puede desviarse tras suspensión; afecta timestamps y TLS.
 19. **Contraseña de laboratorio en archivo.** `config/.admin_pass` es 600; no debe
     copiarse ni adjuntarse a chats.
+20. **Permisos de datos (corregido 2026-11-09).** `data/` y `logs/` eran 755/777 y la
+    DB 666 con backend como root. Ahora backend sin root, `fix-perms` y check en
+    `verify`. Pendiente: validarlo en VM limpia con un uid distinto de 1000.
 
 ---
 

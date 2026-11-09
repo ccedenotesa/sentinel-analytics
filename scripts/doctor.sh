@@ -100,6 +100,27 @@ SYSLOG_PORT=${SYSLOG_PORT:-514}
 ORIGINS=$(get_env SENTINEL_ALLOWED_ORIGINS)
 ORIGINS=${ORIGINS:-https://localhost:${HTTPS_PORT}}
 
+RUN_UID=$(get_env SENTINEL_UID); RUN_UID=${RUN_UID:-1000}
+RUN_GID=$(get_env SENTINEL_GID); RUN_GID=${RUN_GID:-1000}
+if [[ "$RUN_UID" == "0" ]]; then
+  fail "SENTINEL_UID=0 ejecuta el backend como root; usa el uid de tu usuario (id -u)"
+elif [[ "$RUN_UID" != "$(id -u)" ]]; then
+  warn "SENTINEL_UID=${RUN_UID} no coincide con tu uid ($(id -u)); define SENTINEL_UID/SENTINEL_GID en .env"
+else
+  ok "backend sin root como ${RUN_UID}:${RUN_GID}"
+fi
+for d in data:700 logs:750; do
+  path=${d%%:*}; want=${d##*:}
+  if [[ -d "$path" ]]; then
+    mode=$(stat -c '%a' "$path")
+    if [[ "$mode" == "$want" ]]; then
+      ok "${path}/ tiene permisos ${want}"
+    else
+      fail "${path}/ tiene permisos ${mode}; ejecuta: make fix-perms"
+    fi
+  fi
+done
+
 if [[ "$BIND_IP" == "0.0.0.0" ]]; then
   warn "SENTINEL_BIND_IP=0.0.0.0 expone el dashboard en todas las interfaces; restringe firewall/VPN"
 elif [[ "$BIND_IP" == "127.0.0.1" ]]; then

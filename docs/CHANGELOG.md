@@ -9,6 +9,19 @@ Formato basado en Keep a Changelog, sin promesa estricta de semver.
 
 ## [Unreleased] — 2026-11-09
 
+### Seguridad
+- **Permisos de datos personales.** `data/sentinel.db` (+ `-wal`/`-shm`) estaba en
+  `666`, `logs/` en `777` y el backend corría como `root` (`user: "0:0"`).
+  - Backend sin root: `user: "${SENTINEL_UID:-1000}:${SENTINEL_GID:-1000}"`
+    (nuevas variables, solo Compose; documentadas en `.env.example`).
+  - `umask 077` en el proceso y `chmod 600` de la DB al abrirla.
+  - Nuevo `scripts/fix-perms.sh` / `make fix-perms` (lo ejecuta `make up`):
+    `data/` 700 + archivos 600, `logs/` 750 + 640; `chown` con contenedor
+    efímero si hay archivos de root.
+  - `check-secrets` (en `make verify`) valida esos modos.
+  - Verificado: backend `uid=1000` healthy; `make simulate` +20 eventos; syslog
+    UDP → `logs/` → API OK; `make smoke` 10/10.
+
 ### Corregido
 - **Duplicados por reinicio del backend.** El watcher persistía offsets solo en
   memoria y cada reinicio reingestaba `logs/auth.log` (DB local: 2364 eventos

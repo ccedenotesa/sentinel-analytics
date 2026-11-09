@@ -5,7 +5,8 @@ services:
       dockerfile: Dockerfile
     container_name: sentinel-backend
     restart: unless-stopped
-    user: "0:0"
+    # Usuario sin privilegios; debe ser dueño de ./data (ver scripts/fix-perms.sh)
+    user: "${SENTINEL_UID:-1000}:${SENTINEL_GID:-1000}"
     expose:
       - "8080"
     env_file:

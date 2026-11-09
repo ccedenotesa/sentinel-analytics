@@ -4,6 +4,8 @@ import (
 	"database/sql"
 	"fmt"
 	"log"
+	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -29,6 +31,8 @@ type Store struct {
 // New opens (or creates) the SQLite database with optimized settings.
 func New(dbPath string, batchSize int, batchTimeout time.Duration) (*Store, error) {
 	// Enable WAL mode and other performance pragmas via connection string
+	restrictDBPerms(dbPath)
+
 	dsn := dbPath + "?_journal_mode=WAL&_synchronous=NORMAL&_busy_timeout=5000&_cache_size=-20000"
 	db, err := sql.Open("sqlite3", dsn)
 	if err != nil {
@@ -306,4 +310,23 @@ func (s *Store) Close() error {
 	s.insertStmt.Close()
 	s.offsetStmt.Close()
 	return s.db.Close()
+}
+
+// restrictDBPerms tightens an existing database (and its WAL/SHM companions)
+// to 0600: it stores IPs and usernames (personal data under LOPDP). New files
+// get the same mode from the process umask; SQLite copies the main file's
+// mode to -wal/-shm. Best effort: a file owned by another user is only logged.
+func restrictDBPerms(dbPath string) {
+	if dbPath == "" || dbPath == ":memory:" || strings.HasPrefix(dbPath, "file:") {
+		return
+	}
+	for _, p := range []string{dbPath, dbPath + "-wal", dbPath + "-shm"} {
+		info, err := os.Stat(p)
+		if err != nil || info.Mode().Perm() == 0o600 {
+			continue
+		}
+		if err := os.Chmod(p, 0o600); err != nil {
+			log.Printf("[storage] warning: cannot restrict permissions of %s (%v); run scripts/fix-perms.sh", p, err)
+		}
+	}
 }

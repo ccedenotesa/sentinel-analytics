@@ -27,6 +27,12 @@ check_mode() {
 }
 
 check_mode ".env" "600"
+# Datos personales (IP, usuario): solo el dueño. Ver scripts/fix-perms.sh
+check_mode "data" "700"
+check_mode "logs" "750"
+for db_file in data/*.db data/*.db-wal data/*.db-shm; do
+  check_mode "$db_file" "600"
+done
 check_mode "config/.admin_pass" "600"
 # nginx worker (uid/gid 101) must read the bcrypt file. 640 when the host can
 # chgrp to gid 101 (recommended); 644 fallback when running unprivileged.

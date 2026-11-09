@@ -18,6 +18,7 @@ import (
 
 func main() {
 	log.SetFlags(log.LstdFlags | log.Lshortfile)
+	restrictUmask()
 	log.Printf("=== Sentinel Analytics EC v%s ===", api.Version)
 
 	// Load configuration (env vars or defaults)

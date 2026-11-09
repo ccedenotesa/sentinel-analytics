@@ -67,6 +67,9 @@ sentinel-analytics/
   `${SENTINEL_BIND_IP:-127.0.0.1}:${SENTINEL_HTTPS_PORT:-8443}`.
 - `rsyslog`: `514/udp` y `514/tcp`; bind configurable con
   `SENTINEL_SYSLOG_BIND_IP` y `SENTINEL_SYSLOG_PORT`.
+- `sentinel-backend` corre sin root como `${SENTINEL_UID:-1000}:${SENTINEL_GID:-1000}`,
+  con `umask 077`. `make up` ejecuta `scripts/fix-perms.sh`: `data/` 700 (DB 600),
+  `logs/` 750 (archivos 640).
 - TLS autofirmado en `config/certs/`; Basic Auth con `config/.htpasswd`.
 - nginx inyecta el Bearer token; el navegador nunca lo recibe.
 - WebSocket valida `Origin` contra `SENTINEL_ALLOWED_ORIGINS`.
@@ -82,7 +85,8 @@ TLS, credenciales y backups. El parser no procesa Windows Event Log.
 ```bash
 make secrets      # .env, htpasswd y certificado autofirmado
 make rotate-secrets # rota token, contraseña y certificado (destructivo)
-make up           # build + arranque
+make up           # fix-perms + build + arranque
+make fix-perms    # data/ 700 (DB 600), logs/ 750 (640)
 make down         # detener
 make restart      # down + up
 make logs         # logs del backend
@@ -110,6 +114,7 @@ lo aplica. Si el daemon no responde, revisa Docker y permisos del usuario.
 | `SENTINEL_HTTPS_PORT` | `8443` | Puerto HTTPS publicado |
 | `SENTINEL_SYSLOG_BIND_IP` | `127.0.0.1` | Bind syslog |
 | `SENTINEL_SYSLOG_PORT` | `514` | Puerto syslog |
+| `SENTINEL_UID` / `SENTINEL_GID` | `1000` | Usuario del backend; solo Compose y fix-perms |
 | `SENTINEL_TLS_HOSTS` | `localhost,127.0.0.1` | SAN del certificado; solo gen-secrets |
 | `SENTINEL_LOG_DIR` | `/var/log/remote` | `/app/logs` en contenedor |
 | `SENTINEL_DB_PATH` | `sentinel.db` | `/app/data/sentinel.db` en contenedor |

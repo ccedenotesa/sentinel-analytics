@@ -176,6 +176,7 @@ Valores leídos de `internal/config/config.go`, `docker-compose.yml` y
 | `SENTINEL_HTTPS_PORT` | int | `8443` | Puerto HTTPS publicado |
 | `SENTINEL_SYSLOG_BIND_IP` | string | `127.0.0.1` | IP de publicación syslog |
 | `SENTINEL_SYSLOG_PORT` | int | `514` | Puerto syslog UDP/TCP |
+| `SENTINEL_UID` / `SENTINEL_GID` | int | `1000` | uid:gid sin privilegios del backend (Compose); dueño de `data/` y `logs/` |
 | `SENTINEL_TLS_HOSTS` | CSV | `localhost,127.0.0.1` | SAN del certificado autofirmado |
 | `SENTINEL_LOG_DIR` | string | `/var/log/remote` | Directorio de logs; `/app/logs` en contenedor |
 | `SENTINEL_DB_PATH` | string | `sentinel.db` | Ruta SQLite; `/app/data/sentinel.db` en contenedor |
@@ -268,6 +269,7 @@ npm run dev
 | `make verify` | Tests, vet, build/lint, compose, docs y secretos |
 | `make verify-full` | `verify` + `smoke` |
 | `make doctor` | Valida prerequisitos y configuración de la VM |
+| `make fix-perms` | `data/` 700 + DB 600, `logs/` 750 + 640; `chown` vía contenedor efímero si hay archivos de root. `make up` lo ejecuta |
 | `make context` | Bundle sanitizado para Chat externo |
 | `make bench` | `go test -bench=. -benchmem ./internal/parser/` |
 | `make clean` | `COMPOSE_API_VERSION=1.51 docker compose down -v` |
@@ -487,6 +489,20 @@ CREATE TABLE IF NOT EXISTS ingest_offsets (
 
 `source_inode`/`source_offset` no se exponen en la API (`json:"-"`). La migración
 las agrega con `ALTER TABLE` si la DB es anterior.
+
+### 8.1.1 Permisos de archivos
+
+La DB y `auth.log` contienen IP y usuario (datos personales, LOPDP).
+
+| Ruta | Modo | Dueño |
+|---|---|---|
+| `data/` y `data/backups/` | `700` | `SENTINEL_UID:SENTINEL_GID` |
+| `data/sentinel.db`, `-wal`, `-shm`, backups | `600` | idem |
+| `logs/` | `750` | idem (rsyslog escribe como root) |
+| `logs/*.log` | `640` (o `644` si lo crea syslog-ng; el directorio 750 lo protege) | idem / root |
+
+El backend fija `umask 077` y al abrir la DB aplica `chmod 600`. `make verify`
+(check-secrets) falla si los modos no coinciden.
 
 ### 8.2 Índices
 

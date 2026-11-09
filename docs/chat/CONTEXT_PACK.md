@@ -178,10 +178,10 @@ Pendiente o incompleto:
 
 ## 8. Problemas conocidos que el manual debe tratar
 
-1. **Reingesta al reiniciar:** los offsets del watcher viven en memoria. Al
-   reiniciar el backend se vuelve a leer `logs/auth.log`. La DB local tiene
-   eventos simulados duplicados. El runbook debe advertir y proponer backup,
-   rotación de log o purga controlada; la corrección persistente es backlog.
+1. **Duplicados heredados:** desde 2026-11-09 los offsets del watcher se
+   persisten en `ingest_offsets` y reiniciar no reingesta. La DB local conserva
+   duplicados anteriores (sin `source_offset`); purgarlos requiere backup y
+   aprobación.
 2. **Bind local por defecto:** `127.0.0.1` impide acceso desde otra VM. El manual
    debe cambiar a la IP de la VM o `0.0.0.0` con firewall, nunca sin restricción.
 3. **Certificado localhost:** el certificado por defecto solo cubre localhost y

@@ -6,21 +6,31 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"github.com/fsnotify/fsnotify"
+
+	"sentinel-analytics/internal/models"
 )
 
-// LineHandler is called for each new line detected in a watched file.
-type LineHandler func(line string, sourcePath string)
+// Position identifies where a line ends inside a specific file.
+// Inode distinguishes a rotated file from the previous one at the same path.
+type Position struct {
+	Inode  uint64
+	Offset int64 // byte offset just after the line's trailing newline
+}
+
+// LineHandler is called for each new complete line detected in a watched file.
+type LineHandler func(line string, sourcePath string, pos Position)
 
 // Watcher monitors a directory for new/modified log files and tails them.
-// It uses fsnotify (inotify on Linux) for kernel-level file change notification,
-// avoiding the polling overhead of Python's watchdog.
+// Read positions survive restarts when the caller seeds them with
+// SetOffsets (the storage layer persists them together with the events).
 type Watcher struct {
 	dir     string
 	handler LineHandler
-	offsets map[string]int64 // track read position per file to avoid re-processing
+	offsets map[string]models.FileOffset
 	mu      sync.Mutex
 	done    chan struct{}
 }
@@ -30,12 +40,22 @@ func New(dir string, handler LineHandler) *Watcher {
 	return &Watcher{
 		dir:     dir,
 		handler: handler,
-		offsets: make(map[string]int64),
+		offsets: make(map[string]models.FileOffset),
 		done:    make(chan struct{}),
 	}
 }
 
-// Start begins watching the directory. It blocks until Stop() is called or ctx is canceled.
+// SetOffsets seeds the read positions (e.g. loaded from SQLite). Must be
+// called before Start.
+func (w *Watcher) SetOffsets(offsets map[string]models.FileOffset) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for path, off := range offsets {
+		w.offsets[path] = off
+	}
+}
+
+// Start begins watching the directory. It blocks until Stop() is called.
 func (w *Watcher) Start() error {
 	fsw, err := fsnotify.NewWatcher()
 	if err != nil {
@@ -43,7 +63,7 @@ func (w *Watcher) Start() error {
 	}
 	defer fsw.Close()
 
-	// Process existing files on startup
+	// Process existing files on startup (from the persisted offset, if any)
 	entries, err := os.ReadDir(w.dir)
 	if err != nil {
 		log.Printf("[watcher] warning: cannot read dir %s: %v", w.dir, err)
@@ -85,12 +105,11 @@ func (w *Watcher) Stop() {
 	close(w.done)
 }
 
-// tailFile reads new lines from the file starting at the last known offset.
+// tailFile reads new complete lines from the file starting at the last known
+// offset. A changed inode (rotation) or a file shorter than the offset
+// (truncation) restarts reading from the beginning. A trailing line without
+// '\n' is left for the next call, so partial writes are never processed twice.
 func (w *Watcher) tailFile(path string) {
-	w.mu.Lock()
-	offset := w.offsets[path]
-	w.mu.Unlock()
-
 	f, err := os.Open(path)
 	if err != nil {
 		log.Printf("[watcher] cannot open %s: %v", path, err)
@@ -98,7 +117,22 @@ func (w *Watcher) tailFile(path string) {
 	}
 	defer f.Close()
 
-	// Seek to last known position
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return
+	}
+	inode := fileInode(info)
+
+	w.mu.Lock()
+	prev, known := w.offsets[path]
+	w.mu.Unlock()
+
+	offset := prev.Offset
+	if known && (prev.Inode != inode || info.Size() < prev.Offset) {
+		log.Printf("[watcher] %s rotated or truncated; reading from start", path)
+		offset = 0
+	}
+
 	if offset > 0 {
 		if _, err := f.Seek(offset, io.SeekStart); err != nil {
 			log.Printf("[watcher] seek error %s: %v", path, err)
@@ -106,17 +140,25 @@ func (w *Watcher) tailFile(path string) {
 		}
 	}
 
-	scanner := bufio.NewScanner(f)
-	for scanner.Scan() {
-		line := scanner.Text()
+	reader := bufio.NewReader(f)
+	for {
+		chunk, err := reader.ReadString('\n')
+		if err != nil {
+			// EOF (or read error): an incomplete line stays unread until
+			// the writer finishes it.
+			if err != io.EOF {
+				log.Printf("[watcher] read error %s: %v", path, err)
+			}
+			break
+		}
+		offset += int64(len(chunk))
+		line := strings.TrimRight(chunk, "\r\n")
 		if line != "" {
-			w.handler(line, path)
+			w.handler(line, path, Position{Inode: inode, Offset: offset})
 		}
 	}
 
-	// Update offset to current position
-	newOffset, _ := f.Seek(0, io.SeekCurrent)
 	w.mu.Lock()
-	w.offsets[path] = newOffset
+	w.offsets[path] = models.FileOffset{Inode: inode, Offset: offset}
 	w.mu.Unlock()
 }

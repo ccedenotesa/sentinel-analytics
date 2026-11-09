@@ -9,6 +9,28 @@ Formato basado en Keep a Changelog, sin promesa estricta de semver.
 
 ## [Unreleased] — 2026-11-09
 
+### Corregido
+- **Duplicados por reinicio del backend.** El watcher persistía offsets solo en
+  memoria y cada reinicio reingestaba `logs/auth.log` (DB local: 2364 eventos
+  para 286 líneas). Ahora:
+  - Nueva tabla `ingest_offsets` (archivo, inodo, byte); se actualiza en la misma
+    transacción que el lote de eventos.
+  - Columnas `source_inode`/`source_offset` en `security_events` (migración
+    automática con `ALTER TABLE`) e índice único `idx_source_position`.
+  - El watcher solo procesa líneas completas y detecta rotación (inodo) y
+    truncado.
+  - Ver ADR-013. Las filas previas al cambio no se purgan automáticamente.
+
+### Añadido
+- Tests `internal/watcher/watcher_test.go` (reanudación, línea parcial,
+  rotación, truncado) e `internal/storage/sqlite_test.go` (idempotencia,
+  persistencia de offsets, migración de esquema antiguo).
+
+### Verificado
+- Docker: tras el primer arranque, 2 reinicios sin eventos nuevos (2651 → 2651);
+  `make simulate` agrega 20 líneas → +20 eventos; nuevo reinicio estable (2671).
+- Backup previo en `data/backups/*.20261109-pre-offsets` (no versionado).
+
 ### Cambiado
 - `.gitignore` endurecido: excluye certificados/llaves (`*.crt`, `*.p12`…),
   volcados y backups (`*.sql`, `*.bak`, `*.sqlite*`, `*.csv`), logs, artefactos

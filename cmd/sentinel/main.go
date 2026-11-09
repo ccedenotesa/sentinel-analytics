@@ -68,12 +68,14 @@ func main() {
 
 	// ── Processing Pipeline ──
 	// Line handler: parse -> enrich -> classify -> store -> alert
-	handleLine := func(line string, sourcePath string) {
+	handleLine := func(line string, sourcePath string, pos watcher.Position) {
 		event := parser.ParseLine(line)
 		if event == nil {
 			return // unrecognized line, skip
 		}
 		event.SourceFile = sourcePath
+		event.SourceInode = pos.Inode
+		event.SourceOffset = pos.Offset
 
 		// GeoIP enrichment
 		if geo != nil {
@@ -92,6 +94,12 @@ func main() {
 
 	// ── Start File Watcher ──
 	w := watcher.New(cfg.LogWatchDir, handleLine)
+	offsets, err := store.LoadOffsets()
+	if err != nil {
+		log.Fatalf("[storage] cannot load ingest offsets: %v", err)
+	}
+	w.SetOffsets(offsets)
+	log.Printf("[watcher] resuming %d file(s) from persisted offsets", len(offsets))
 	go func() {
 		if err := w.Start(); err != nil {
 			log.Fatalf("[watcher] error: %v", err)

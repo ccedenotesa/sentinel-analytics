@@ -186,7 +186,7 @@ Windows Event Log.
 ## ADR-008 — Duplicados por reinicio: documentar, no ocultar
 
 **Fecha:** 2026-10-25  
-**Estado:** aceptada temporalmente  
+**Estado:** reemplazada por ADR-013 (2026-11-09)  
 **Contexto:** El watcher guarda offsets en memoria. Al reiniciar el backend vuelve
 a leer `logs/auth.log` y reingesta eventos.
 
@@ -302,3 +302,34 @@ para revisión legal, sin añadir una librería PDF ni falsear certificaciones.
 - (+) El usuario puede imprimir o guardar PDF desde el navegador.
 - (−) El diseño print depende del CSS y debe validarse en navegadores reales.
 - (−) La base legal y los plazos requieren revisión legal externa.
+
+---
+
+## ADR-013 — Offsets persistentes e ingesta idempotente
+
+**Fecha:** 2026-11-09  
+**Estado:** aceptada  
+**Contexto:** ADR-008 dejaba los offsets en memoria. Tras varios reinicios la DB
+local tenía 2364 eventos para 286 líneas distintas (~8×), inflando KPIs y
+re-disparando alertas.
+
+**Decisión:**
+
+- Tabla `ingest_offsets(source_file, inode, byte_offset, updated_at)`; el offset
+  se actualiza en la **misma transacción** que el lote de eventos. Un fallo antes
+  del commit no avanza el offset (se relee, sin pérdida ni duplicado).
+- Cada evento guarda `source_inode` y `source_offset`; índice `UNIQUE` sobre
+  `(source_file, source_inode, source_offset)` como red de seguridad con
+  `INSERT OR IGNORE`.
+- No se deduplica por `raw_line`: líneas idénticas en posiciones distintas son
+  eventos reales (brute force rápido con el mismo PID en el mismo segundo).
+- El watcher solo emite líneas completas; inodo distinto o archivo más corto que
+  el offset reinicia la lectura desde 0 (rotación/truncado).
+
+**Consecuencias:**
+
+- (+) Reinicios idempotentes; KPIs y alertas sin inflar.
+- (−) El primer arranque tras actualizar reingesta una vez (las filas antiguas no
+  tienen posición). Las filas heredadas no se purgan automáticamente.
+- (−) El inodo solo existe en Unix; en otras plataformas solo se detecta truncado.
+- Puerta humana: purgar duplicados heredados requiere backup y aprobación.

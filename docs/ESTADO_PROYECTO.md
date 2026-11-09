@@ -118,8 +118,10 @@ sensores otra vez.
    dashboard o el WebSocket. El manual lo cubre; falta prueba en VM.
 3. **Backups/restore no probados.** SQLite WAL exige detener el backend o usar
    `.backup`; el procedimiento debe ensayarse en una VM limpia.
-4. **Duplicados por reinicio.** El watcher guarda offsets en memoria. La DB local
-   contiene eventos simulados duplicados. No se corrige en esta fase.
+4. **Duplicados heredados.** Corregido el origen el 2026-11-09: offsets
+   persistidos en `ingest_offsets` + índice único por posición. La DB local aún
+   tiene filas duplicadas de antes del cambio (sin `source_offset`); su purga
+   requiere backup y aprobación humana.
 5. **Producción sin MFA/VPN.** Basic Auth es una barrera, no autenticación
    multifactor. Producción requiere VPN/SSO/MFA y TLS real.
 
@@ -170,7 +172,7 @@ sensores otra vez.
 4. Validar Windows Server WSL2 en VM real y documentar desviaciones.
 5. Validar Hyper-V con Ubuntu 24.04 como ruta de producción.
 6. Revisar el bundle `make context` y consultar un modelo externo.
-7. Decidir si se corrige el TTL, los offsets persistentes y el parser Windows.
+7. Decidir si se corrige el TTL y el parser Windows; decidir la purga de duplicados heredados.
 8. Revisión legal LOPDP antes del primer cliente real.
 
 ---

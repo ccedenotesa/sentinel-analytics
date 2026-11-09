@@ -99,7 +99,7 @@ placeholder such as \`<ADMIN_PASSWORD>\` or \`<API_TOKEN>\`.
 
 - This bundle is not a Git export; the project may not be a Git repository.
 - Windows Server steps still require validation on a real VM.
-- The database may contain duplicated simulated events after a backend restart.
+- The database may contain legacy duplicated events from before persistent watcher offsets (2026-11-09).
 EOF
 
 {

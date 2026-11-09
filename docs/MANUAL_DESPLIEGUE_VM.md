@@ -59,7 +59,7 @@ necesario dejarlo en `.env`, pero puedes conservarlo como documentación.
 5. `0.0.0.0` solo con firewall/VPN.
 6. El puerto 514 no tiene autenticación.
 7. Producción usa TLS real, VPN/MFA y backups cifrados.
-8. Reiniciar el backend reingesta `logs/auth.log` (offsets en memoria).
+8. Los offsets del watcher se persisten: reiniciar no reingesta `logs/auth.log`.
 
 ---
 
@@ -413,15 +413,21 @@ docker compose start sentinel-backend
 `VACUUM` requiere espacio libre temporal. Si la DB es grande, programa la ventana
 y verifica el espacio antes.
 
-### Duplicados por reinicio
+### Duplicados heredados
 
-El watcher guarda offsets en memoria. Cada reinicio del backend puede reingestar
-`logs/auth.log`. Antes de reiniciar:
+Desde 2026-11-09 el watcher guarda su posición en `ingest_offsets` (por inodo) y
+reiniciar no reingesta. Las DB creadas antes pueden conservar duplicados, y el
+primer arranque tras actualizar reingesta `logs/auth.log` una última vez.
 
-- Haz backup.
-- Considera rotar/truncar `logs/auth.log` si no necesitas reingesta.
-- No borres la DB sin aprobación.
-- La corrección definitiva es persistir offsets; queda en backlog.
+- Haz backup antes de actualizar.
+- Rotar `logs/auth.log` es seguro: un inodo nuevo se lee desde el inicio.
+- No borres la DB ni filas sin aprobación.
+
+Posición de lectura actual:
+
+```bash
+sqlite3 data/sentinel.db "SELECT * FROM ingest_offsets;"
+```
 
 Inspección de duplicados:
 
@@ -868,10 +874,10 @@ línea syslog completa con `nc`. El parser necesita el prefijo `sshd[<pid>]:`.
 
 ### Duplicados tras reiniciar
 
-- Es esperado por offsets en memoria.
-- Haz backup, revisa duplicados y decide si purgas.
-- No reinicies en medio de una demo sin avisar.
-- La corrección definitiva es backlog.
+- No es esperado desde 2026-11-09 (offsets persistidos). Revisa
+  `SELECT * FROM ingest_offsets;` y los logs `[watcher]` del backend.
+- Si son filas antiguas (`source_offset IS NULL`), son heredadas: haz backup y
+  decide si purgas con aprobación.
 
 ### SQLite “database is locked”
 
@@ -923,7 +929,6 @@ línea syslog completa con `nc`. El parser necesita el prefijo `sshd[<pid>]:`.
 
 ## C4. Pendientes que este manual no resuelve
 
-- Persistencia de offsets del watcher.
 - TTL automático de 90 días.
 - Parser de Windows Event Log.
 - Endpoint de tráfico por puerto.

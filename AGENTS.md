@@ -50,7 +50,7 @@ sentinel-analytics/
 ├── internal/enrichment/          → GeoIP y severidad
 ├── internal/alerts/              → reglas y engine WebSocket
 ├── internal/storage/             → SQLite, queries y tests
-├── internal/watcher/             → fsnotify y offsets en memoria
+├── internal/watcher/             → fsnotify y offsets persistidos en SQLite
 ├── internal/api/                 → rutas, auth, handlers, health
 ├── scripts/                      → secretos, smoke, verify, doctor, contexto
 ├── config/                       → syslog-ng, htpasswd, certs, GeoLite2
@@ -177,8 +177,9 @@ El backend no aplica CORS. El acceso de navegador es a través de nginx same-ori
 - `StatsPortTraffic` definido sin endpoint.
 - Bundle frontend puede superar 500 kB.
 - GeoLite2 se descarga manualmente; sin él no hay país/ciudad.
-- Watcher con offsets en memoria: reiniciar reingesta `logs/auth.log`; hay
-  duplicados en la DB local.
+- Watcher con offsets persistidos (`ingest_offsets`, por inodo) desde 2026-11-09:
+  reiniciar ya no reingesta. Las filas anteriores a ese cambio (sin
+  `source_offset`) pueden seguir duplicadas en la DB local hasta una purga aprobada.
 - Parser solo Linux (`sshd`, `sudo`, `su`); Windows Event Log no soportado.
 - Bind y certificado por defecto son localhost; para VM hay que cambiarlos.
 - Sin repositorio Git; cambios registrados a mano.

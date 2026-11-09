@@ -71,14 +71,14 @@ Incluye:
 10. Producción: TLS real/reverse proxy, VPN/MFA, hardening, backups, upgrades,
     rollback, rotación de secretos y purga de 90 días.
 11. Troubleshooting: 401, 403 de origin, WS reconectando, certificado, 429,
-    syslog 514, duplicados al reiniciar, SQLite locked y GeoLite2 ausente.
+    syslog 514, duplicados heredados, SQLite locked y GeoLite2 ausente.
 12. Checklist de aceptación y comandos de evidencia.
 
 Advertencias obligatorias:
 - El backend no se publica en 8080.
 - No uses 0.0.0.0 sin firewall.
 - El token nunca va al navegador.
-- Reiniciar el backend reingesta logs por offsets en memoria.
+- Los offsets del watcher se persisten; la DB puede tener duplicados heredados.
 - La purga de datos requiere backup previo.
 
 Entrega pasos numerados, comandos copiables y criterios verificables.
@@ -145,7 +145,7 @@ Revisa ambos contra el context pack y detecta:
 4. Diferencias de comportamiento entre Docker nativo y WSL2.
 5. Certificados sin SAN, origins con barra final o comodines.
 6. Backups inconsistentes por SQLite/WAL.
-7. Duplicados por reinicio del watcher.
+7. Duplicados heredados de antes de los offsets persistentes.
 8. Pasos no verificables o que asumen Windows Event Log.
 9. Falta de rollback, rotación, purga o evidencia de aceptación.
 

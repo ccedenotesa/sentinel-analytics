@@ -92,7 +92,7 @@ watcher → parser.ParseLine() → geo.Enrich() → severityEngine.Classify()
 ### 2.2 Capas del sistema
 
 - **Recolección (rsyslog/syslog-ng):** recibe logs de autenticación vía UDP/TCP en el puerto 514, filtra por `facility(auth, authpriv)` y los escribe en `/var/log/remote/auth.log`.
-- **Parseo (Go regex):** el `Watcher` con `fsnotify` (inotify) tail-a los archivos del directorio. Cada línea nueva pasa por `parser.ParseLine()`, que aplica 5 patrones regex compilados al arranque. Los benchmarks del parser están disponibles con `make bench`; no representan por sí solos el throughput E2E con SQLite y GeoIP.
+- **Parseo (Go regex):** el `Watcher` con `fsnotify` (inotify) tail-a los archivos del directorio. Solo procesa líneas completas (terminadas en `\n`); la posición de lectura (inodo + byte) se guarda en `ingest_offsets` en la misma transacción que los eventos, por lo que un reinicio continúa donde quedó y una rotación (inodo distinto) o truncado reinicia desde 0. Cada línea nueva pasa por `parser.ParseLine()`, que aplica 5 patrones regex compilados al arranque. Los benchmarks del parser están disponibles con `make bench`; no representan por sí solos el throughput E2E con SQLite y GeoIP.
 - **Enriquecimiento (GeoIP + severidad):** `geo.Enrich()` agrega país, ciudad, latitud y longitud; `severityEngine.Classify()` puede escalar la severidad según contexto acumulado (ventana deslizante).
 - **Almacenamiento (SQLite WAL):** los eventos se insertan en lotes dentro de una transacción, con WAL para lecturas concurrentes.
 - **Alertas (sliding window):** `alertEngine.Evaluate()` evalúa reglas (`brute_force`, `off_hours_access`, `invalid_user`) y empuja alertas a los suscriptores WebSocket. Reemplaza el polling de 30 s (`dcc.Interval`) de la versión Python por push sub-segundo.
@@ -471,9 +471,22 @@ CREATE TABLE IF NOT EXISTS security_events (
     latitude REAL NOT NULL DEFAULT 0,
     longitude REAL NOT NULL DEFAULT 0,
     raw_line TEXT NOT NULL DEFAULT '',
-    source_file TEXT NOT NULL DEFAULT ''
+    source_file TEXT NOT NULL DEFAULT '',
+    source_inode INTEGER,   -- agregado por migración; NULL en filas antiguas
+    source_offset INTEGER   -- byte siguiente a la línea; NULL en filas antiguas
+);
+
+-- Posición de lectura del watcher por archivo (idempotencia de ingesta)
+CREATE TABLE IF NOT EXISTS ingest_offsets (
+    source_file TEXT PRIMARY KEY,
+    inode INTEGER NOT NULL DEFAULT 0,
+    byte_offset INTEGER NOT NULL DEFAULT 0,
+    updated_at DATETIME NOT NULL
 );
 ```
+
+`source_inode`/`source_offset` no se exponen en la API (`json:"-"`). La migración
+las agrega con `ALTER TABLE` si la DB es anterior.
 
 ### 8.2 Índices
 
@@ -483,6 +496,11 @@ CREATE TABLE IF NOT EXISTS security_events (
 | `idx_ip_origin` | `ip_origin` |
 | `idx_result` | `result` |
 | `idx_severity` | `severity` |
+| `idx_source_position` (UNIQUE) | `source_file, source_inode, source_offset` |
+
+El índice único hace que `INSERT OR IGNORE` descarte una línea ya guardada aunque
+se pierda un offset. Líneas idénticas en posiciones distintas (p. ej. brute force
+rápido) se conservan, porque son eventos reales.
 
 ### 8.3 Pragmas DSN
 
@@ -787,7 +805,7 @@ Ambos usan `b.ReportAllocs()` para medir asignaciones de memoria por operación.
 - El bundle del frontend puede exceder 500 kB sin code-splitting.
 - El WebSocket rechaza origins no listados; revisa `SENTINEL_ALLOWED_ORIGINS` y el SAN.
 - `GeoLite2-City.mmdb` debe descargarse manualmente; si falta, `country`/`city` quedan vacíos.
-- Reiniciar el backend reingesta `logs/auth.log` porque los offsets del watcher viven en memoria; la DB local tiene duplicados.
+- Los offsets del watcher se persisten (`ingest_offsets`); reiniciar no reingesta. Filas anteriores a 2026-11-09 pueden seguir duplicadas en la DB local hasta una purga aprobada.
 - El parser usa `time.Parse` sin zona horaria: los timestamps de `auth.log` quedan en UTC. Revisar antes de producción.
 - `config/.htpasswd` debe ser legible por el worker de nginx: `640` (gid 101) o `644`; `600` produce 500.
 - `SENTINEL_WORKERS` no paraleliza el pipeline actual.

@@ -45,6 +45,10 @@ type SecurityEvent struct {
 	Longitude  float64     `json:"longitude"    db:"longitude"`
 	RawLine    string      `json:"raw_line"     db:"raw_line"`
 	SourceFile string      `json:"source_file"  db:"source_file"`
+	// Ingestion position (not exposed by the API): inode of the source file
+	// and byte offset just after the line. Used to make ingestion idempotent.
+	SourceInode  uint64 `json:"-" db:"source_inode"`
+	SourceOffset int64  `json:"-" db:"source_offset"`
 	// Windows‑specific fields
 	SourceType    string  `json:"source_type"    db:"source_type"` // "windows" or "linux"
 	RAMUsageMB    float64 `json:"ram_usage_mb" db:"ram_usage_mb"`
@@ -123,4 +127,12 @@ type EventFilter struct {
 	Search    string      `json:"search,omitempty"`
 	Limit     int         `json:"limit,omitempty"`
 	Offset    int         `json:"offset,omitempty"`
+}
+
+// FileOffset is the persisted read position of a watched log file.
+// Inode lets the watcher detect rotation; Offset is the byte position of the
+// next unread line.
+type FileOffset struct {
+	Inode  uint64
+	Offset int64
 }

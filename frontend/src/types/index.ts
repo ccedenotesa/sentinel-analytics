@@ -3,8 +3,8 @@ export interface SecurityEvent {
   timestamp: string;
   ip_origin: string;
   username: string;
-  result: 'success' | 'fail' | 'unknown';
-  event_type: 'ssh' | 'sudo' | 'su';
+  result: 'success' | 'fail' | 'blocked' | 'unknown';
+  event_type: 'ssh' | 'sudo' | 'su' | 'firewall';
   severity: 'low' | 'medium' | 'high' | 'critical';
   country: string;
   city: string;
@@ -12,6 +12,8 @@ export interface SecurityEvent {
   longitude: number;
   raw_line: string;
   source_file: string;
+  dst_port?: number;
+  protocol?: string;
 }
 
 export interface Alert {
@@ -29,6 +31,14 @@ export interface StatsFailedByIP {
   ip_origin: string;
   country: string;
   count: number;
+}
+
+export interface StatsPortTraffic {
+  port: number;
+  protocol: string;
+  severity: 'low' | 'medium' | 'high' | 'critical';
+  count: number;
+  source_ips: number;
 }
 
 export interface StatsHeatmapCell {

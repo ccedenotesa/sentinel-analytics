@@ -3,6 +3,7 @@ package parser
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"sentinel-analytics/internal/models"
 )
@@ -116,5 +117,69 @@ func BenchmarkParseAccepted(b *testing.B) {
 	b.ReportAllocs()
 	for i := 0; i < b.N; i++ {
 		ParseLine(line)
+	}
+}
+
+func TestParseUFWBlock(t *testing.T) {
+	cases := []struct {
+		name, line, ip, proto string
+		port                  int
+	}{
+		{"with uptime prefix",
+			"Nov  9 22:10:01 pyme-srv kernel: [ 1234.567890] [UFW BLOCK] IN=ens33 OUT= MAC=00:0c:29:aa:bb:cc SRC=192.168.100.30 DST=192.168.100.20 LEN=44 TOS=0x00 PREC=0x00 TTL=42 ID=4321 PROTO=TCP SPT=51234 DPT=3306 WINDOW=1024 RES=0x00 SYN URGP=0",
+			"192.168.100.30", "tcp", 3306},
+		{"without uptime prefix (journald)",
+			"Nov  9 22:10:02 192.168.100.20 kernel: [UFW BLOCK] IN=ens33 OUT= SRC=192.168.100.30 DST=192.168.100.20 LEN=40 PROTO=UDP SPT=40000 DPT=161 LEN=20",
+			"192.168.100.30", "udp", 161},
+		{"icmp has no port",
+			"Nov  9 22:10:03 pyme-srv kernel: [UFW BLOCK] IN=ens33 OUT= SRC=192.168.100.30 DST=192.168.100.20 LEN=84 PROTO=ICMP TYPE=8 CODE=0 ID=1 SEQ=1",
+			"192.168.100.30", "icmp", 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			ev := ParseLine(tc.line)
+			if ev == nil {
+				t.Fatal("expected event, got nil")
+			}
+			if ev.EventType != models.EventTypeFirewall || ev.Result != models.ResultBlocked {
+				t.Errorf("type/result = %s/%s", ev.EventType, ev.Result)
+			}
+			if ev.IPOrigin != tc.ip || ev.Protocol != tc.proto || ev.DstPort != tc.port {
+				t.Errorf("ip/proto/port = %s/%s/%d, want %s/%s/%d", ev.IPOrigin, ev.Protocol, ev.DstPort, tc.ip, tc.proto, tc.port)
+			}
+			if ev.Severity != models.SeverityLow || ev.Username != "" {
+				t.Errorf("severity/user = %s/%q", ev.Severity, ev.Username)
+			}
+		})
+	}
+
+	// UFW ALLOW/AUDIT lines are not blocks.
+	if ev := ParseLine("Nov  9 22:10:04 pyme-srv kernel: [UFW ALLOW] IN=ens33 SRC=192.168.100.30 PROTO=TCP DPT=22"); ev != nil {
+		t.Errorf("UFW ALLOW must be ignored, got %+v", ev)
+	}
+}
+
+func TestParseTimestampLocationAndYear(t *testing.T) {
+	gye := time.FixedZone("ECT", -5*3600)
+	SetLocation(gye)
+	defer func() { location = time.UTC; nowFunc = time.Now }()
+
+	nowFunc = func() time.Time { return time.Date(2026, 11, 9, 20, 0, 0, 0, gye) }
+	ts := parseTimestamp("Nov  9 19:45:00")
+	if want := time.Date(2026, 11, 9, 19, 45, 0, 0, gye); !ts.Equal(want) || ts.Hour() != 19 {
+		t.Errorf("ts = %v, want %v (local hour 19)", ts, want)
+	}
+	if got := ts.UTC().Format(time.RFC3339); got != "2026-11-10T00:45:00Z" {
+		t.Errorf("UTC = %s", got)
+	}
+
+	// A December line read on January 1st belongs to the previous year.
+	nowFunc = func() time.Time { return time.Date(2027, 1, 1, 0, 5, 0, 0, gye) }
+	if ts := parseTimestamp("Dec 31 23:59:00"); ts.Year() != 2026 {
+		t.Errorf("year = %d, want 2026", ts.Year())
+	}
+	// Tomorrow (clock skew of the sender) stays in the current year.
+	if ts := parseTimestamp("Jan  2 00:01:00"); ts.Year() != 2027 {
+		t.Errorf("year = %d, want 2027", ts.Year())
 	}
 }

@@ -5,6 +5,7 @@ interface ResultChipProps {
 const resultStyles: Record<string, { label: string; color: string }> = {
   success: { label: 'Éxito', color: '#22C55E' },
   fail: { label: 'Fallo', color: '#FF4444' },
+  blocked: { label: 'Bloqueado', color: '#A855F7' },
   unknown: { label: 'Desconocido', color: '#9FB0D0' },
 };
 

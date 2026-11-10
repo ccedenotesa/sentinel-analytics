@@ -36,7 +36,9 @@ func newTestServer(t *testing.T) (*Server, *sql.DB) {
 			latitude REAL NOT NULL DEFAULT 0,
 			longitude REAL NOT NULL DEFAULT 0,
 			raw_line TEXT NOT NULL DEFAULT '',
-			source_file TEXT NOT NULL DEFAULT ''
+			source_file TEXT NOT NULL DEFAULT '',
+			dst_port INTEGER NOT NULL DEFAULT 0,
+			protocol TEXT NOT NULL DEFAULT ''
 		)
 	`); err != nil {
 		t.Fatalf("create schema: %v", err)
@@ -167,5 +169,59 @@ func TestCSVSafe(t *testing.T) {
 	}
 	if got := csvSafe("=cmd|' /C calc'!A0"); !strings.HasPrefix(got, "'") {
 		t.Fatalf("expected formula prefix, got %q", got)
+	}
+}
+
+func TestHandlePortTraffic(t *testing.T) {
+	server, db := newTestServer(t)
+	for _, row := range []struct {
+		ip    string
+		port  int
+		proto string
+	}{
+		{"203.0.113.30", 22, "tcp"},
+		{"203.0.113.30", 22, "tcp"},
+		{"203.0.113.31", 22, "tcp"},
+		{"203.0.113.30", 443, "tcp"},
+	} {
+		if _, err := db.Exec(
+			`INSERT INTO security_events (timestamp, ip_origin, result, event_type, severity, dst_port, protocol)
+			 VALUES ('2026-10-25T06:00:00Z', ?, 'blocked', 'firewall', 'low', ?, ?)`,
+			row.ip, row.port, row.proto,
+		); err != nil {
+			t.Fatalf("insert firewall event: %v", err)
+		}
+	}
+
+	req := httptest.NewRequest("GET", "/api/stats/port-traffic?start=2026-10-25&end=2026-10-25", nil)
+	rec := httptest.NewRecorder()
+	server.handlePortTraffic(rec, req)
+	if rec.Code != 200 {
+		t.Fatalf("status = %d, body %s", rec.Code, rec.Body.String())
+	}
+
+	var got []models.StatsPortTraffic
+	if err := json.NewDecoder(rec.Body).Decode(&got); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("rows = %d, want 2: %+v", len(got), got)
+	}
+	if got[0].Port != 22 || got[0].Count != 3 || got[0].SourceIPs != 2 || got[0].Protocol != "tcp" {
+		t.Errorf("first row = %+v, want port 22, 3 hits, 2 IPs", got[0])
+	}
+	if got[1].Port != 443 || got[1].Count != 1 {
+		t.Errorf("second row = %+v", got[1])
+	}
+}
+
+func TestParseEventFilterAcceptsFirewall(t *testing.T) {
+	req := httptest.NewRequest("GET", "/api/events?event_type=firewall&result=blocked", nil)
+	f, err := parseEventFilter(req)
+	if err != nil {
+		t.Fatalf("parseEventFilter: %v", err)
+	}
+	if f.EventType != models.EventTypeFirewall || f.Result != models.ResultBlocked {
+		t.Errorf("filter = %+v", f)
 	}
 }

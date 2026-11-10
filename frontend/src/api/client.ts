@@ -6,6 +6,7 @@ import type {
   HealthResponse,
   SecurityEvent,
   StatsFailedByIP,
+  StatsPortTraffic,
   StatsHeatmapCell,
   StatsSummary,
   WsConnectionInfo,
@@ -80,6 +81,14 @@ class ApiClient {
     const params = new URLSearchParams({ start, end, limit: String(limit) });
     const res = await fetch(`${API_BASE}/api/stats/failed-by-ip?${params.toString()}`);
     if (!res.ok) throw new Error(`Failed to fetch stats: ${res.status}`);
+    const data = await res.json();
+    return Array.isArray(data) ? data : [];
+  }
+
+  async getPortTraffic(start: string, end: string, limit = 15): Promise<StatsPortTraffic[]> {
+    const params = new URLSearchParams({ start, end, limit: String(limit) });
+    const res = await fetch(`${API_BASE}/api/stats/port-traffic?${params.toString()}`);
+    if (!res.ok) throw new Error(`Failed to fetch port traffic: ${res.status}`);
     const data = await res.json();
     return Array.isArray(data) ? data : [];
   }

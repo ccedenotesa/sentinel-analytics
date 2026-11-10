@@ -6,6 +6,7 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	_ "time/tzdata" // embedded zoneinfo: SENTINEL_TZ works without OS tzdata
 
 	"sentinel-analytics/internal/alerts"
 	"sentinel-analytics/internal/api"
@@ -26,8 +27,10 @@ func main() {
 	if err := cfg.ValidateToken(); err != nil {
 		log.Fatalf("[config] fatal: invalid APIToken: %v", err)
 	}
-	log.Printf("[config] watch_dir=%s db=%s api=%s workers=%d",
-		cfg.LogWatchDir, cfg.DBPath, cfg.APIAddr, cfg.WorkerCount)
+	log.Printf("[config] watch_dir=%s db=%s api=%s workers=%d tz=%s",
+		cfg.LogWatchDir, cfg.DBPath, cfg.APIAddr, cfg.WorkerCount, cfg.Location)
+	parser.SetLocation(cfg.Location)
+	storage.SetDisplayLocation(cfg.Location)
 
 	// ── Initialize Storage (SQLite with WAL mode) ──
 	store, err := storage.New(cfg.DBPath, cfg.BatchSize, cfg.BatchTimeout)
@@ -55,7 +58,7 @@ func main() {
 	severityEngine := enrichment.NewSeverityEngine(cfg.BruteForceThreshold, 1*time.Minute)
 
 	// ── Initialize Alert Engine ──
-	rules := alerts.DefaultRules(cfg.BruteForceThreshold, cfg.OffHoursStart, cfg.OffHoursEnd)
+	rules := alerts.DefaultRules(cfg.BruteForceThreshold, cfg.OffHoursStart, cfg.OffHoursEnd, cfg.PortScanThreshold)
 	alertEngine := alerts.NewEngine(rules)
 
 	// Reset brute-force counters every minute

@@ -1,5 +1,5 @@
 import type { LucideIcon } from 'lucide-react';
-import { AlertTriangle, Clock, ShieldAlert, UserX } from 'lucide-react';
+import { AlertTriangle, Clock, Radar, ShieldAlert, UserX } from 'lucide-react';
 import type { Alert, WsStatus as WsStatusValue } from '../types';
 import { formatTime } from '../lib/format';
 import { getSeverityMeta, ruleLabels } from '../lib/severity';
@@ -19,6 +19,7 @@ const ruleIcons: Record<string, LucideIcon> = {
   brute_force: ShieldAlert,
   invalid_user: UserX,
   off_hours_access: Clock,
+  port_scan: Radar,
 };
 
 export function AlertsFeed({

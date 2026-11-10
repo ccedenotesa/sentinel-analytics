@@ -78,3 +78,8 @@ venv/
 Thumbs.db
 desktop.ini
 *:Zone.Identifier
+
+# Evidencias del laboratorio VMware (Capítulo III): contienen IPs y usuarios
+evidence/
+lab-cases.csv
+lab-output/

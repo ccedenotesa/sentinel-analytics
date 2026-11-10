@@ -14,6 +14,7 @@ const typeColors: Record<string, string> = {
   ssh: '#33B1E5',
   sudo: '#F5C542',
   su: '#FF8C00',
+  firewall: '#A855F7',
   unknown: '#5F6F94',
 };
 

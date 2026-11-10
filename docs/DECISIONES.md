@@ -1,7 +1,7 @@
 # Decisiones de arquitectura — Sentinel Analytics EC
 
-Registro manual de decisiones (ADR ligero). No hay repositorio Git; la fecha y el
-contexto son parte del registro. Una decisión se reemplaza con otra, no se borra.
+Registro manual de decisiones (ADR ligero). La fecha y el contexto son parte del
+registro; el commit que implementa cada decisión está en `git log`. Una decisión se reemplaza con otra, no se borra.
 
 ---
 
@@ -333,3 +333,75 @@ re-disparando alertas.
   tienen posición). Las filas heredadas no se purgan automáticamente.
 - (−) El inodo solo existe en Unix; en otras plataformas solo se detecta truncado.
 - Puerta humana: purgar duplicados heredados requiere backup y aprobación.
+
+---
+
+## ADR-014 — Syslog TCP con detección automática de framing
+
+**Fecha:** 2026-11-09  
+**Estado:** aceptada  
+**Contexto:** `syslog(transport("tcp"))` solo acepta framing RFC 6587 por conteo
+de octetos. `logger -T` y rsyslog (`omfwd` TCP) envían por defecto mensajes
+terminados en salto de línea, que syslog-ng descartaba sin error. UDP sí funcionaba.
+
+**Decisión:** el listener TCP de 514 usa `syslog(transport("auto"))`, que detecta
+el framing por conexión y acepta RFC 3164 y RFC 5424. La imagen se fija en
+`balabit/syslog-ng:4.12.0` (antes `latest`).
+
+**Consecuencias:**
+
+- (+) Cualquier emisor TCP común funciona sin configuración extra ni un segundo puerto (601).
+- (+) Versión de syslog-ng reproducible.
+- (−) Actualizar syslog-ng pasa a ser un cambio explícito del tag.
+- Verificado: logger TCP (LF y octet-count, RFC 3164 y 5424) y UDP → `logs/` → API.
+
+---
+
+## ADR-015 — Detección de escaneos de puertos con logs de UFW
+
+**Fecha:** 2026-11-09  
+**Estado:** aceptada  
+**Contexto:** la propuesta de titulación (actividades 3 y 4) promete detectar
+escaneos y mostrar tráfico por puerto. El sistema solo leía `sshd`, `sudo` y `su`, y
+`StatsPortTraffic` no tenía endpoint.
+
+**Decisión:**
+
+- La fuente son los bloqueos del firewall del servidor monitoreado (`[UFW BLOCK]`,
+  facilidad `kern`), reenviados por rsyslog. No se usa captura de paquetes ni IDS.
+- syslog-ng solo acepta mensajes `kern` que contienen `[UFW BLOCK]` (minimización).
+- Los eventos son `event_type=firewall` y `result=blocked`, con `dst_port` y
+  `protocol`. `blocked` no es `fail`: no alimentan `brute_force`, KPIs de fallos ni Top IPs.
+- Nueva regla `port_scan`: ≥ `SENTINEL_PORTSCAN_THRESHOLD` (10) puertos distintos
+  bloqueados desde una IP en el minuto. Nuevo endpoint `GET /api/stats/port-traffic`
+  y un gráfico en el dashboard.
+
+**Consecuencias:**
+
+- (+) Cumple el alcance de la propuesta con la misma ruta syslog y sin agentes nuevos.
+- (−) Solo ve lo que UFW bloquea y registra: puertos abiertos permitidos no cuentan,
+  y el límite de log de UFW (3/min) debe ampliarse para detectar escaneos rápidos.
+- (−) Requiere UFW con logging en cada servidor monitoreado.
+
+---
+
+## ADR-016 — Zona horaria explícita para timestamps syslog
+
+**Fecha:** 2026-11-09  
+**Estado:** aceptada  
+**Contexto:** `auth.log` no trae zona ni año. El parser asumía UTC y fijaba el año al
+arrancar. La UI mostraba las horas desplazadas 5 h y la latencia de detección del
+Capítulo III no se podía medir. En el cambio de año, las líneas de diciembre caían en
+el año equivocado.
+
+**Decisión:** `SENTINEL_TZ` (default `America/Guayaquil`, zoneinfo embebido). El
+parser interpreta la hora en esa zona. El año es el actual, o el anterior si la fecha
+queda más de un día en el futuro. Se almacena en UTC, y los límites de consulta se
+convierten a UTC. El heatmap agrupa en hora local.
+
+**Consecuencias:**
+
+- (+) Horas correctas en la UI, en los filtros y en `off_hours_access`.
+- (−) Todos los servidores monitoreados deben usar la zona de `SENTINEL_TZ`.
+- (−) Las filas guardadas antes del cambio conservan la hora local marcada como UTC.
+

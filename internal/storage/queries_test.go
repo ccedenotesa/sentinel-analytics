@@ -137,3 +137,65 @@ func TestCountEventsAndSummary(t *testing.T) {
 		t.Fatalf("expected 2 events, got %d", len(events))
 	}
 }
+
+func TestQueryHeatmapUsesDisplayLocation(t *testing.T) {
+	db, err := sql.Open("sqlite3", ":memory:")
+	if err != nil {
+		t.Fatalf("open database: %v", err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	if err := migrate(db); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+
+	gye := time.FixedZone("ECT", -5*3600)
+	SetDisplayLocation(gye)
+	defer SetDisplayLocation(time.UTC)
+
+	// Monday 2026-10-26 03:00 UTC = Sunday 22:00 in Guayaquil.
+	if _, err := db.Exec(`INSERT INTO security_events (timestamp, result, event_type, severity)
+		VALUES ('2026-10-26T03:00:00Z', 'success', 'ssh', 'low')`); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+	cells, err := QueryHeatmap(db, time.Date(2026, 10, 25, 0, 0, 0, 0, time.UTC), time.Date(2026, 10, 27, 0, 0, 0, 0, time.UTC))
+	if err != nil {
+		t.Fatalf("query heatmap: %v", err)
+	}
+	if len(cells) != 1 || cells[0].Weekday != 0 || cells[0].Hour != 22 {
+		t.Fatalf("cells = %+v, want Sunday 22:00 local", cells)
+	}
+}
+
+func TestFlushStoresUTCAndFirewallFields(t *testing.T) {
+	store, err := New(t.TempDir()+"/t.db", 10, time.Hour)
+	if err != nil {
+		t.Fatalf("new store: %v", err)
+	}
+	defer store.Close()
+
+	gye := time.FixedZone("ECT", -5*3600)
+	store.flush([]*models.SecurityEvent{{
+		Timestamp: time.Date(2026, 11, 9, 22, 0, 0, 0, gye),
+		IPOrigin:  "203.0.113.40", Result: models.ResultBlocked,
+		EventType: models.EventTypeFirewall, Severity: models.SeverityLow,
+		DstPort: 3306, Protocol: "tcp",
+	}})
+
+	var ts, proto string
+	var port int
+	if err := store.DB().QueryRow(`SELECT timestamp, dst_port, protocol FROM security_events`).Scan(&ts, &port, &proto); err != nil {
+		t.Fatalf("select: %v", err)
+	}
+	if ts != "2026-11-10T03:00:00Z" {
+		t.Errorf("timestamp = %q, want UTC 2026-11-10T03:00:00Z", ts)
+	}
+	if port != 3306 || proto != "tcp" {
+		t.Errorf("port/proto = %d/%q", port, proto)
+	}
+
+	traffic, err := QueryPortTraffic(store.DB(), time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC), 10)
+	if err != nil || len(traffic) != 1 || traffic[0].Port != 3306 {
+		t.Fatalf("port traffic = %+v, err %v", traffic, err)
+	}
+}

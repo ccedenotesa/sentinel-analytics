@@ -59,9 +59,12 @@ services:
       - sentinel-network
 
   rsyslog:
-    image: balabit/syslog-ng:latest
+    image: balabit/syslog-ng:4.12.0
     container_name: rsyslog
     restart: unless-stopped
+    environment:
+      SENTINEL_UID: "${SENTINEL_UID:-1000}"
+      SENTINEL_GID: "${SENTINEL_GID:-1000}"
     # Exponga 514 solo en la interfaz y red necesarias. En producción use firewall/VPN.
     ports:
       - "${SENTINEL_SYSLOG_BIND_IP:-127.0.0.1}:${SENTINEL_SYSLOG_PORT:-514}:514/udp"

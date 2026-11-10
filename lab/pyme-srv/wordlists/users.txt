@@ -1,0 +1,10 @@
+admin
+root
+administrador
+soporte
+ventas
+tienda
+oracle
+postgres
+deploy
+analista

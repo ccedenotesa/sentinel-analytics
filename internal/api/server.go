@@ -85,6 +85,9 @@ func (s *Server) routes() {
 	s.mux.Handle("/api/stats/failed-by-ip", wrapAPI(func(w http.ResponseWriter, r *http.Request) {
 		requireAuth(http.HandlerFunc(s.handleFailedByIP)).ServeHTTP(w, r)
 	}))
+	s.mux.Handle("/api/stats/port-traffic", wrapAPI(func(w http.ResponseWriter, r *http.Request) {
+		requireAuth(http.HandlerFunc(s.handlePortTraffic)).ServeHTTP(w, r)
+	}))
 	s.mux.Handle("/api/stats/heatmap", wrapAPI(func(w http.ResponseWriter, r *http.Request) {
 		requireAuth(http.HandlerFunc(s.handleHeatmap)).ServeHTTP(w, r)
 	}))

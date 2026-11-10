@@ -5,7 +5,7 @@
 **Alcance de esta fase:** adaptación del diseño Stitch, shell con sidebar, cuarta
 vista Eventos, KPIs exactos, auditoría/exportación y RAT LOPDP imprimible.
 
-No hay repositorio Git. El historial vive en `docs/CHANGELOG.md`.
+Repositorio Git privado `ccedenotesa/sentinel-analytics`; resumen legible en `docs/CHANGELOG.md`.
 
 ---
 
@@ -99,6 +99,12 @@ sensores otra vez.
 
 ## 4. En progreso
 
+- **Laboratorio VMware para el Capítulo III** (2026-11-09): manual
+  `docs/MANUAL_PRUEBAS_VMWARE.md`, configuración de `pyme-srv` y Kali en `lab/`,
+  evidencias con `scripts/collect-evidence.sh` y medición con `scripts/lab-report.py`.
+  Probado en local con tráfico simulado (P4/P8: detección 2/2, latencia ~0,6 s);
+  **pendiente ejecutar P1–P10 en VMware** con Hydra y nmap reales.
+
 - Validación visual de la nueva UI en navegadores/dispositivos reales (no hay
   sensor automatizado de layout).
 - Prueba del bundle de Chat en un modelo externo y revisión de fugas.
@@ -118,10 +124,10 @@ sensores otra vez.
    dashboard o el WebSocket. El manual lo cubre; falta prueba en VM.
 3. **Backups/restore no probados.** SQLite WAL exige detener el backend o usar
    `.backup`; el procedimiento debe ensayarse en una VM limpia.
-4. **Duplicados heredados.** Corregido el origen el 2026-11-09: offsets
-   persistidos en `ingest_offsets` + índice único por posición. La DB local aún
-   tiene filas duplicadas de antes del cambio (sin `source_offset`); su purga
-   requiere backup y aprobación humana.
+4. **Duplicados heredados (resuelto 2026-11-09).** Origen corregido con offsets
+   persistidos (ADR-013). Purga aprobada y ejecutada: 2364 filas sin
+   `source_offset` eliminadas (todas tenían copia posicional), 2692 → 328
+   eventos. Backup en `data/backups/sentinel.db.20261109-pre-purge`.
 5. **Producción sin MFA/VPN.** Basic Auth es una barrera, no autenticación
    multifactor. Producción requiere VPN/SSO/MFA y TLS real.
 
@@ -130,14 +136,18 @@ sensores otra vez.
 6. **Parser solo Linux.** No procesa Windows Event Log ni logs de aplicaciones.
 7. **Sin TTL automático.** Los 90 días son política; la purga es manual.
 8. **`SENTINEL_WORKERS` no paraleliza.** El pipeline actual es secuencial.
-9. **Timestamps del parser.** `auth.log` no trae año y el parser usa `time.Parse`
-   sin zona horaria; los timestamps quedan en UTC. Revisar antes de producción.
-10. **`StatsPortTraffic` sin endpoint.** Modelo definido, no expuesto.
+9. **Timestamps (corregido 2026-11-09).** El parser interpreta la hora en
+   `SENTINEL_TZ` y deduce el año; se guarda en UTC. Requiere que los servidores
+   monitoreados usen la misma zona. Las filas anteriores tienen la hora local
+   marcada como UTC (desfase de 5 h).
+10. **Escaneos de puertos (añadido 2026-11-09).** Solo vía logs `[UFW BLOCK]` de
+    los servidores monitoreados; sin UFW con logging no hay detección. El límite
+    por defecto de UFW (3/min) debe ampliarse (lo hace `lab/pyme-srv/setup.sh`).
 11. **Bundle frontend >500 kB.** 1.37 MB minificado / 454 kB gzip; sin code-splitting.
 12. **GeoLite2 manual.** Sin el archivo no hay país/ciudad.
 13. **Puerto 514 sin autenticación.** Restringir por red/VPN.
-14. **Sin Git.** El changelog manual es la única historia; el rollback depende de
-    copias del árbol y de la DB.
+14. **Rollback de datos.** El código tiene historia en Git; la DB no: su
+    rollback depende de los backups en `data/backups/`.
 15. **Sin validación comercial.** No hay piloto con una PYME.
 
 ### Bajo
@@ -169,14 +179,16 @@ sensores otra vez.
 
 ## 7. Próximos pasos
 
-1. Ejecutar `make doctor` en la VM Ubuntu limpia.
-2. Validar acceso desde otra VM: DNS/hosts, TLS, origin y smoke remoto.
-3. Probar backup, restore, purga y rotación de secretos.
-4. Validar Windows Server WSL2 en VM real y documentar desviaciones.
-5. Validar Hyper-V con Ubuntu 24.04 como ruta de producción.
-6. Revisar el bundle `make context` y consultar un modelo externo.
-7. Decidir si se corrige el TTL y el parser Windows; decidir la purga de duplicados heredados.
-8. Revisión legal LOPDP antes del primer cliente real.
+1. Montar el laboratorio VMware y ejecutar P1–P10 (3 repeticiones) según
+   `docs/MANUAL_PRUEBAS_VMWARE.md`; volcar resultados en el kit del Capítulo III.
+2. Ejecutar `make doctor` en la VM Ubuntu limpia.
+3. Validar acceso desde otra VM: DNS/hosts, TLS, origin y smoke remoto.
+4. Probar backup, restore, purga y rotación de secretos.
+5. Validar Windows Server WSL2 en VM real y documentar desviaciones.
+6. Validar Hyper-V con Ubuntu 24.04 como ruta de producción.
+7. Revisar el bundle `make context` y consultar un modelo externo.
+8. Decidir si se corrige el TTL y el parser Windows.
+9. Revisión legal LOPDP antes del primer cliente real.
 
 ---
 

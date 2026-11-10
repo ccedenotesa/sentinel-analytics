@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"log"
 	"os"
 	"strconv"
 	"strings"
@@ -37,6 +38,14 @@ type Config struct {
 
 	// BruteForceThreshold is the number of failed attempts per minute that triggers a critical alert.
 	BruteForceThreshold int
+
+	// PortScanThreshold is the number of distinct destination ports blocked by
+	// the firewall for one source IP within a minute that triggers port_scan.
+	PortScanThreshold int
+
+	// Location is the timezone of the monitored servers' syslog timestamps
+	// (env SENTINEL_TZ, IANA name). auth.log lines carry neither zone nor year.
+	Location *time.Location
 
 	// OffHoursStart and OffHoursEnd define the normal business hours (events outside = suspicious).
 	OffHoursStart int // e.g. 8 for 08:00
@@ -79,6 +88,8 @@ func Default() *Config {
 		BatchTimeout:        time.Duration(envOrDefaultInt("SENTINEL_BATCH_TIMEOUT_MS", 1000)) * time.Millisecond,
 		AlertCooldown:       time.Duration(envOrDefaultInt("SENTINEL_ALERT_COOLDOWN_S", 300)) * time.Second,
 		BruteForceThreshold: envOrDefaultInt("SENTINEL_BRUTE_THRESHOLD", 5),
+		PortScanThreshold:   envOrDefaultInt("SENTINEL_PORTSCAN_THRESHOLD", 10),
+		Location:            loadLocation(envOrDefault("SENTINEL_TZ", "America/Guayaquil")),
 		OffHoursStart:       envOrDefaultInt("SENTINEL_OFFHOURS_START", 8),
 		OffHoursEnd:         envOrDefaultInt("SENTINEL_OFFHOURS_END", 18),
 		APIToken:            os.Getenv("SENTINEL_API_TOKEN"),
@@ -116,4 +127,15 @@ func envOrDefaultInt(key string, fallback int) int {
 		}
 	}
 	return fallback
+}
+
+// loadLocation resolves an IANA timezone name, falling back to UTC with a
+// warning so a typo never stops ingestion.
+func loadLocation(name string) *time.Location {
+	loc, err := time.LoadLocation(name)
+	if err != nil {
+		log.Printf("[config] warning: invalid SENTINEL_TZ %q (%v); using UTC", name, err)
+		return time.UTC
+	}
+	return loc
 }

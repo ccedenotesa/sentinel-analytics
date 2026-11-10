@@ -9,6 +9,9 @@ const (
 	ResultSuccess EventResult = "success"
 	ResultFail    EventResult = "fail"
 	ResultUnknown EventResult = "unknown"
+	// ResultBlocked marks a packet dropped by the host firewall (UFW). It is
+	// not a failed login, so it never feeds failed-login KPIs or brute_force.
+	ResultBlocked EventResult = "blocked"
 )
 
 // EventType classifies the authentication mechanism that generated the event.
@@ -18,6 +21,8 @@ const (
 	EventTypeSSH  EventType = "ssh"
 	EventTypeSudo EventType = "sudo"
 	EventTypeSu   EventType = "su"
+	// EventTypeFirewall is a connection blocked by UFW ("[UFW BLOCK]" kernel line).
+	EventTypeFirewall EventType = "firewall"
 )
 
 // Severity indicates the threat level of a security event.
@@ -45,6 +50,9 @@ type SecurityEvent struct {
 	Longitude  float64     `json:"longitude"    db:"longitude"`
 	RawLine    string      `json:"raw_line"     db:"raw_line"`
 	SourceFile string      `json:"source_file"  db:"source_file"`
+	// Firewall events only: destination port (0 for ICMP) and protocol.
+	DstPort  int    `json:"dst_port,omitempty" db:"dst_port"`
+	Protocol string `json:"protocol,omitempty" db:"protocol"`
 	// Ingestion position (not exposed by the API): inode of the source file
 	// and byte offset just after the line. Used to make ingestion idempotent.
 	SourceInode  uint64 `json:"-" db:"source_inode"`
@@ -111,8 +119,11 @@ type StatsSummary struct {
 // StatsPortTraffic holds traffic data grouped by port and severity.
 type StatsPortTraffic struct {
 	Port     int      `json:"port"`
+	Protocol string   `json:"protocol"`
 	Severity Severity `json:"severity"`
 	Count    int      `json:"count"`
+	// SourceIPs is the number of distinct IPs that hit this port.
+	SourceIPs int `json:"source_ips"`
 }
 
 // EventFilter provides query filters for the API endpoints.

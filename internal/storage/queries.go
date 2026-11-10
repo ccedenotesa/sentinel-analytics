@@ -2,10 +2,25 @@ package storage
 
 import (
 	"database/sql"
+	"fmt"
 	"time"
 
 	"sentinel-analytics/internal/models"
 )
+
+// ts formats a time bound like stored timestamps (RFC3339, UTC).
+func ts(t time.Time) string { return t.UTC().Format(time.RFC3339) }
+
+// displayLocation is the timezone for hour/weekday aggregates (heatmap).
+var displayLocation = time.UTC
+
+// SetDisplayLocation sets the timezone used to bucket the heatmap. Call once
+// at startup with the same location as the parser.
+func SetDisplayLocation(loc *time.Location) {
+	if loc != nil {
+		displayLocation = loc
+	}
+}
 
 // QueryFailedByIP returns the top N IPs with the most failed attempts.
 // Optimized with index on ip_origin and result.
@@ -21,7 +36,7 @@ func QueryFailedByIP(db *sql.DB, start, end time.Time, limit int) ([]models.Stat
 		GROUP BY ip_origin
 		ORDER BY cnt DESC
 		LIMIT ?
-	`, start.Format(time.RFC3339), end.Format(time.RFC3339), limit)
+	`, ts(start), ts(end), limit)
 	if err != nil {
 		return nil, err
 	}
@@ -40,16 +55,21 @@ func QueryFailedByIP(db *sql.DB, start, end time.Time, limit int) ([]models.Stat
 
 // QueryHeatmap returns event counts grouped by hour and weekday for the heatmap view.
 func QueryHeatmap(db *sql.DB, start, end time.Time) ([]models.StatsHeatmapCell, error) {
+	// Timestamps are stored in UTC; shift them to local time before taking
+	// hour/weekday. Uses the zone's current offset (exact for zones without
+	// DST such as America/Guayaquil).
+	_, offset := time.Now().In(displayLocation).Zone()
+	shift := fmt.Sprintf("%+d seconds", offset)
 	rows, err := db.Query(`
 		SELECT
-			CAST(strftime('%H', timestamp) AS INTEGER) as hour,
-			CAST(strftime('%w', timestamp) AS INTEGER) as weekday,
+			CAST(strftime('%H', timestamp, ?) AS INTEGER) as hour,
+			CAST(strftime('%w', timestamp, ?) AS INTEGER) as weekday,
 			COUNT(*) as cnt
 		FROM security_events
 		WHERE timestamp >= ? AND timestamp < ?
 		GROUP BY hour, weekday
 		ORDER BY weekday, hour
-	`, start.Format(time.RFC3339), end.Format(time.RFC3339))
+	`, shift, shift, ts(start), ts(end))
 	if err != nil {
 		return nil, err
 	}
@@ -73,11 +93,11 @@ func eventWhere(f models.EventFilter) (string, []interface{}) {
 
 	if f.StartDate != nil {
 		clause += " AND timestamp >= ?"
-		args = append(args, f.StartDate.Format(time.RFC3339))
+		args = append(args, ts(*f.StartDate))
 	}
 	if f.EndDate != nil {
 		clause += " AND timestamp < ?"
-		args = append(args, f.EndDate.Format(time.RFC3339))
+		args = append(args, ts(*f.EndDate))
 	}
 	if f.IP != "" {
 		clause += " AND ip_origin = ?"
@@ -124,7 +144,7 @@ func QueryEvents(db *sql.DB, f models.EventFilter) ([]models.SecurityEvent, erro
 
 	where, args := eventWhere(f)
 	query := `SELECT id, timestamp, ip_origin, username, result, event_type, severity,
-	           country, city, latitude, longitude, raw_line, source_file
+	           country, city, latitude, longitude, raw_line, source_file, dst_port, protocol
 	           FROM security_events` + where + ` ORDER BY timestamp DESC LIMIT ? OFFSET ?`
 	args = append(args, f.Limit, f.Offset)
 
@@ -142,7 +162,7 @@ func QueryEvents(db *sql.DB, f models.EventFilter) ([]models.SecurityEvent, erro
 			&ev.ID, &ts, &ev.IPOrigin, &ev.Username,
 			&ev.Result, &ev.EventType, &ev.Severity,
 			&ev.Country, &ev.City, &ev.Latitude, &ev.Longitude,
-			&ev.RawLine, &ev.SourceFile,
+			&ev.RawLine, &ev.SourceFile, &ev.DstPort, &ev.Protocol,
 		)
 		if err != nil {
 			return nil, err
@@ -170,7 +190,7 @@ func QuerySummary(db *sql.DB, start, end time.Time) (models.StatsSummary, error)
 		       MAX(timestamp)
 		FROM security_events
 		WHERE timestamp >= ? AND timestamp < ?
-	`, start.Format(time.RFC3339), end.Format(time.RFC3339)).Scan(
+	`, ts(start), ts(end)).Scan(
 		&summary.EventsTotal,
 		&summary.FailedTotal,
 		&summary.CriticalEvents,
@@ -206,7 +226,7 @@ func queryStatsCounts(db *sql.DB, column string, start, end time.Time) ([]models
 		WHERE timestamp >= ? AND timestamp < ?
 		GROUP BY `+column+`
 		ORDER BY COUNT(*) DESC
-	`, start.Format(time.RFC3339), end.Format(time.RFC3339))
+	`, ts(start), ts(end))
 	if err != nil {
 		return nil, err
 	}
@@ -231,6 +251,37 @@ func QueryRecentFailedCount(db *sql.DB, minutes int) (int, error) {
 	err := db.QueryRow(`
 		SELECT COUNT(*) FROM security_events
 		WHERE result = 'fail' AND timestamp >= ?
-	`, since.Format(time.RFC3339)).Scan(&count)
+	`, ts(since)).Scan(&count)
 	return count, err
+}
+
+// QueryPortTraffic returns firewall-blocked traffic grouped by destination
+// port and protocol, busiest first.
+func QueryPortTraffic(db *sql.DB, start, end time.Time, limit int) ([]models.StatsPortTraffic, error) {
+	if limit <= 0 {
+		limit = 20
+	}
+	rows, err := db.Query(`
+		SELECT dst_port, protocol, MAX(severity), COUNT(*) AS cnt, COUNT(DISTINCT ip_origin)
+		FROM security_events
+		WHERE event_type = 'firewall'
+		  AND timestamp >= ? AND timestamp < ?
+		GROUP BY dst_port, protocol
+		ORDER BY cnt DESC, dst_port
+		LIMIT ?
+	`, ts(start), ts(end), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	results := []models.StatsPortTraffic{}
+	for rows.Next() {
+		var p models.StatsPortTraffic
+		if err := rows.Scan(&p.Port, &p.Protocol, &p.Severity, &p.Count, &p.SourceIPs); err != nil {
+			return nil, err
+		}
+		results = append(results, p)
+	}
+	return results, rows.Err()
 }

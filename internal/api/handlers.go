@@ -100,6 +100,31 @@ func (s *Server) handleFailedByIP(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(stats)
 }
 
+// handlePortTraffic returns firewall-blocked traffic by destination port.
+// GET /api/stats/port-traffic?start=...&end=...&limit=20
+func (s *Server) handlePortTraffic(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+
+	start, end := defaultDateRange(r)
+	limit := 20
+	if v := r.URL.Query().Get("limit"); v != "" {
+		limit, _ = strconv.Atoi(v)
+	}
+	if limit <= 0 {
+		limit = 20
+	}
+	if limit > 100 {
+		limit = 100
+	}
+
+	stats, err := storage.QueryPortTraffic(s.db, start, end, limit)
+	if err != nil {
+		http.Error(w, fmt.Sprintf(`{"error":"%s"}`, err.Error()), http.StatusInternalServerError)
+		return
+	}
+	json.NewEncoder(w).Encode(stats)
+}
+
 // handleHeatmap returns hour x weekday event counts for the heatmap view.
 // GET /api/stats/heatmap?start=2026-01-01&end=2026-12-31
 func (s *Server) handleHeatmap(w http.ResponseWriter, r *http.Request) {
@@ -180,7 +205,7 @@ func parseEventFilter(r *http.Request) (models.EventFilter, error) {
 	if v := q.Get("result"); v != "" {
 		filter.Result = models.EventResult(v)
 		switch filter.Result {
-		case models.ResultSuccess, models.ResultFail, models.ResultUnknown:
+		case models.ResultSuccess, models.ResultFail, models.ResultBlocked, models.ResultUnknown:
 		default:
 			return filter, fmt.Errorf("invalid result")
 		}
@@ -194,7 +219,7 @@ func parseEventFilter(r *http.Request) (models.EventFilter, error) {
 		}
 	}
 	switch filter.EventType {
-	case "", models.EventTypeSSH, models.EventTypeSudo, models.EventTypeSu:
+	case "", models.EventTypeSSH, models.EventTypeSudo, models.EventTypeSu, models.EventTypeFirewall:
 	default:
 		return filter, fmt.Errorf("invalid event_type")
 	}
@@ -331,7 +356,7 @@ func eventsCSV(events []models.SecurityEvent) ([]byte, error) {
 	writer := csv.NewWriter(&buf)
 	if err := writer.Write([]string{
 		"timestamp", "ip_origin", "username", "result", "event_type", "severity",
-		"country", "city", "source_file", "raw_line",
+		"country", "city", "dst_port", "protocol", "source_file", "raw_line",
 	}); err != nil {
 		return nil, err
 	}
@@ -346,6 +371,8 @@ func eventsCSV(events []models.SecurityEvent) ([]byte, error) {
 			string(event.Severity),
 			csvSafe(event.Country),
 			csvSafe(event.City),
+			strconv.Itoa(event.DstPort),
+			event.Protocol,
 			csvSafe(event.SourceFile),
 			csvSafe(event.RawLine),
 		}

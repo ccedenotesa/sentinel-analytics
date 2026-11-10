@@ -36,15 +36,37 @@ var (
 	reSu = regexp.MustCompile(
 		`(\w+\s+\d+\s+[\d:]+)\s+\S+\s+su[:\[].*(?:to |user )(.+?)(?:\s+on|\s+by|$)`,
 	)
+
+	// UFW block (kernel facility), with or without the "[uptime]" prefix:
+	// "kernel: [123.45] [UFW BLOCK] IN=ens33 ... SRC=1.2.3.4 DST=... PROTO=TCP SPT=40000 DPT=22 ..."
+	// ICMP has no DPT.
+	reUFW = regexp.MustCompile(
+		`(\w+\s+\d+\s+[\d:]+)\s+\S+\s+kernel:.*\[UFW BLOCK\].*?\sSRC=([0-9A-Fa-f.:]+)\s.*?\sPROTO=(\w+)(?:\s.*?\sDPT=(\d+))?`,
+	)
 )
 
-// currentYear caches the year for timestamp parsing (auth.log timestamps lack year).
-var currentYear = time.Now().Year()
+// location is the timezone of the syslog timestamps; set it with SetLocation
+// before ingesting. nowFunc is replaceable in tests.
+var (
+	location = time.UTC
+	nowFunc  = time.Now
+)
+
+// SetLocation sets the timezone used to interpret syslog timestamps, which
+// carry neither zone nor year. Call once at startup, before parsing.
+func SetLocation(loc *time.Location) {
+	if loc != nil {
+		location = loc
+	}
+}
 
 // ParseLine attempts to parse a single auth.log line into a SecurityEvent.
 // Returns nil if the line does not match any known pattern.
 // This function is safe for concurrent use — no shared mutable state.
 func ParseLine(line string) *models.SecurityEvent {
+	if ev := parseUFW(line); ev != nil {
+		return ev
+	}
 	if ev := parseSSHFailed(line); ev != nil {
 		return ev
 	}
@@ -79,9 +101,9 @@ func parseSSHFailed(line string) *models.SecurityEvent {
 
 	return &models.SecurityEvent{
 		Timestamp: ts,
-		IPOrigin: m[4],
-		Username: username,
-		Result:   models.ResultFail,
+		IPOrigin:  m[4],
+		Username:  username,
+		Result:    models.ResultFail,
 		EventType: models.EventTypeSSH,
 		Severity:  models.SeverityMedium, // elevated later by enrichment if brute-force
 		RawLine:   line,
@@ -94,9 +116,9 @@ func parseSSHAccepted(line string) *models.SecurityEvent {
 		return nil
 	}
 	return &models.SecurityEvent{
-		Timestamp:  parseTimestamp(m[1]),
-		IPOrigin:   m[3],
-		Username:   m[2],
+		Timestamp: parseTimestamp(m[1]),
+		IPOrigin:  m[3],
+		Username:  m[2],
 		Result:    models.ResultSuccess,
 		EventType: models.EventTypeSSH,
 		Severity:  models.SeverityLow,
@@ -110,8 +132,8 @@ func parseSudo(line string) *models.SecurityEvent {
 		return nil
 	}
 	return &models.SecurityEvent{
-		Timestamp:  parseTimestamp(m[1]),
-		Username:   m[2],
+		Timestamp: parseTimestamp(m[1]),
+		Username:  m[2],
 		Result:    models.ResultSuccess,
 		EventType: models.EventTypeSudo,
 		Severity:  models.SeverityMedium,
@@ -125,9 +147,9 @@ func parseInvalidUser(line string) *models.SecurityEvent {
 		return nil
 	}
 	return &models.SecurityEvent{
-		Timestamp:  parseTimestamp(m[1]),
-		IPOrigin:   m[3],
-		Username:   m[2],
+		Timestamp: parseTimestamp(m[1]),
+		IPOrigin:  m[3],
+		Username:  m[2],
 		Result:    models.ResultFail,
 		EventType: models.EventTypeSSH,
 		Severity:  models.SeverityHigh,
@@ -141,8 +163,8 @@ func parseSu(line string) *models.SecurityEvent {
 		return nil
 	}
 	return &models.SecurityEvent{
-		Timestamp:  parseTimestamp(m[1]),
-		Username:   strings.TrimSpace(m[2]),
+		Timestamp: parseTimestamp(m[1]),
+		Username:  strings.TrimSpace(m[2]),
 		Result:    models.ResultSuccess,
 		EventType: models.EventTypeSu,
 		Severity:  models.SeverityMedium,
@@ -150,8 +172,34 @@ func parseSu(line string) *models.SecurityEvent {
 	}
 }
 
-// parseTimestamp parses syslog timestamp format "Aug 31 14:22:01".
-// auth.log does not include year, so we inject the current year.
+func parseUFW(line string) *models.SecurityEvent {
+	if !strings.Contains(line, "[UFW BLOCK]") {
+		return nil
+	}
+	m := reUFW.FindStringSubmatch(line)
+	if m == nil {
+		return nil
+	}
+	port := 0
+	if m[4] != "" {
+		port, _ = strconv.Atoi(m[4])
+	}
+	return &models.SecurityEvent{
+		Timestamp: parseTimestamp(m[1]),
+		IPOrigin:  m[2],
+		Result:    models.ResultBlocked,
+		EventType: models.EventTypeFirewall,
+		Severity:  models.SeverityLow,
+		DstPort:   port,
+		Protocol:  strings.ToLower(m[3]),
+		RawLine:   line,
+	}
+}
+
+// parseTimestamp parses the syslog timestamp "Aug 31 14:22:01" in the
+// configured location. The line has no year: it takes the current year, or
+// the previous one when that would put the event more than a day in the
+// future (a December line read in January).
 func parseTimestamp(raw string) time.Time {
 	// Normalize double spaces in single-digit days: "Aug  3" -> "Aug 3"
 	normalized := strings.Join(strings.Fields(raw), " ")
@@ -159,5 +207,10 @@ func parseTimestamp(raw string) time.Time {
 	if err != nil {
 		return time.Time{}
 	}
-	return t.AddDate(currentYear, 0, 0)
+	now := nowFunc().In(location)
+	ts := time.Date(now.Year(), t.Month(), t.Day(), t.Hour(), t.Minute(), t.Second(), 0, location)
+	if ts.After(now.Add(24 * time.Hour)) {
+		ts = ts.AddDate(-1, 0, 0)
+	}
+	return ts
 }

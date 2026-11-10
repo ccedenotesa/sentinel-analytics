@@ -5,6 +5,11 @@ Analytics EC: una en Ubuntu 24.04 LTS y otra en Windows Server 2022. Cada
 instancia tiene su propio stack, SQLite, token, Basic Auth, certificado y backups.
 No se comparten secretos, bases de datos ni logs entre ambas.
 
+> **Pruebas de validación en VMware Workstation** (3 VMs: Sentinel, servidor PYME
+> monitoreado y Kali atacante; casos P1–P10 para el Capítulo III): ver
+> `docs/MANUAL_PRUEBAS_VMWARE.md`. Ese manual reutiliza la Parte A con la red
+> `192.168.100.0/24` y la interfaz `ens33`.
+
 > Estado: runbook de laboratorio listo para ejecutar en Ubuntu. Los pasos de
 > Windows Server están documentados pero **requieren validación en una VM real**;
 > este repositorio se mantiene en Linux. Marca como pendiente todo lo que no
@@ -83,7 +88,9 @@ sudo apt install -y curl ca-certificates gnupg lsb-release ufw sqlite3 unzip
 sudo hostnamectl set-hostname sentinel-a
 ```
 
-Configura IP estática con `netplan` (ajusta la interfaz, gateway y DNS):
+Configura IP estática con `netplan` (ajusta la interfaz, gateway y DNS). El nombre
+de la interfaz depende del hipervisor: `ens18` en Proxmox/KVM, `ens33` en VMware y
+`eth0` en Hyper-V. Confírmalo con `ip -br link`.
 
 ```yaml
 # /etc/netplan/00-installer-config.yaml
@@ -315,14 +322,19 @@ curl -k https://sentinel-a.lab.local:8443/api/health
 3. Para evitar `-k`, importa `config/certs/cert.pem` como CA de confianza **solo
    en el equipo de pruebas**. En producción usa una CA real.
 
-4. Ejecuta smoke remoto:
+4. Ejecuta smoke remoto. Basta copiar `scripts/smoke.sh` al cliente: no copies
+   `.env` ni `config/.admin_pass`. La contraseña se pasa por variable:
 
 ```bash
-cd /opt/sentinel-analytics
+read -rsp 'Contraseña Basic Auth (soc-local): ' SMOKE_ADMIN_PASS; echo
+export SMOKE_ADMIN_PASS
 SMOKE_BASE_URL=https://sentinel-a.lab.local:8443 \
 SMOKE_ORIGIN=https://sentinel-a.lab.local:8443 \
-make smoke
+bash smoke.sh
 ```
+
+   Las pruebas 5 (8080 local) y 10 (token en el bundle) salen `SKIP`: solo aplican
+   en el servidor.
 
 Si el WebSocket falla, el origen no coincide. Debe ser idéntico al de la barra de
 direcciones: esquema, host, puerto y sin `/` final. Si usas la IP, agrega también
@@ -872,8 +884,12 @@ logger --server 192.168.56.21 --port 514 --udp -p authpriv.info -t 'sshd[2222]' 
   "Failed password for root from 198.51.100.25 port 22 ssh2"
 ```
 
-Si tu `logger` no soporta `--server`, usa el simulador local en la VM o envía una
-línea syslog completa con `nc`. El parser necesita el prefijo `sshd[<pid>]:`.
+Por TCP (lo que usa rsyslog al reenviar), cambia `--udp` por `--tcp`. syslog-ng
+acepta framing por salto de línea y por conteo de octetos.
+
+Sin `logger --server`, usa el simulador por red desde cualquier equipo con Python:
+`python3 scripts/simulate_attacks.py --scenario brute_force --syslog 192.168.56.21`.
+El parser necesita el prefijo `sshd[<pid>]:`.
 
 - Revisa firewall y que el puerto 514 esté bindeado a la interfaz correcta.
 - Si el parser no reconoce el formato, no aparecerá; solo soporta Linux
@@ -938,7 +954,6 @@ línea syslog completa con `nc`. El parser necesita el prefijo `sshd[<pid>]:`.
 
 - TTL automático de 90 días.
 - Parser de Windows Event Log.
-- Endpoint de tráfico por puerto.
 - Validación en hardware Windows Server real.
 - Prueba de carga y capacidad con volumen de producción.
 - Validación legal LOPDP para el primer cliente.

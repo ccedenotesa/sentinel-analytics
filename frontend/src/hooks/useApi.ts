@@ -4,6 +4,7 @@ import type {
   SecurityEvent,
   Alert,
   StatsFailedByIP,
+  StatsPortTraffic,
   StatsHeatmapCell,
   EventFilter,
   HealthResponse,
@@ -146,6 +147,33 @@ export function useFailedByIP(start: string, end: string, limit = 10) {
   }, [fetchStats]);
 
   return { stats, loading, error, refetch: fetchStats };
+}
+
+export function usePortTraffic(start: string, end: string, limit = 15) {
+  const [ports, setPorts] = useState<StatsPortTraffic[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchPorts = useCallback(async () => {
+    try {
+      setLoading(true);
+      const data = await api.getPortTraffic(start, end, limit);
+      setPorts(data);
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Unknown error');
+    } finally {
+      setLoading(false);
+    }
+  }, [start, end, limit]);
+
+  useEffect(() => {
+    fetchPorts();
+    const interval = setInterval(fetchPorts, 30000);
+    return () => clearInterval(interval);
+  }, [fetchPorts]);
+
+  return { ports, loading, error, refetch: fetchPorts };
 }
 
 export function useHeatmap(start: string, end: string) {

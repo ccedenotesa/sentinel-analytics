@@ -1,13 +1,89 @@
 # Changelog — Sentinel Analytics EC
 
-Historial manual. No hay repositorio Git en este entorno; no inventes commits,
-ramas ni tags. Las fechas son locales del proyecto.
+Resumen legible del historial. Los commits están en el repositorio Git
+`ccedenotesa/sentinel-analytics`; no inventes commits, ramas ni tags. Las fechas
+son locales del proyecto.
 
 Formato basado en Keep a Changelog, sin promesa estricta de semver.
 
 ---
 
 ## [Unreleased] — 2026-11-09
+
+### Añadido (laboratorio VMware / Capítulo III)
+- **Detección de escaneos de puertos (ADR-015).**
+  - syslog-ng acepta `kern` con `[UFW BLOCK]`.
+  - El parser crea eventos `firewall`/`blocked` con `dst_port` y `protocol` (columnas
+    nuevas, migración automática).
+  - Nueva regla `port_scan` (`SENTINEL_PORTSCAN_THRESHOLD`, 10).
+  - Nuevo `GET /api/stats/port-traffic` y gráfico "Tráfico bloqueado por puerto".
+  - Filtros `firewall` y `blocked` en la vista Eventos.
+- `simulate_attacks.py`: escenario `port_scan` y `--syslog HOST[:PUERTO]` para enviar
+  por syslog TCP en vez de escribir el archivo.
+- `docs/MANUAL_PRUEBAS_VMWARE.md`: runbook por VM (anfitrión, sentinel, pyme-srv,
+  kali) para VMware Workstation: descarga por `git clone` con deploy key de solo
+  lectura y casos P1–P10.
+- `.dockerignore` excluye `lab/`, `.github/` y evidencias del contexto de build.
+- `lab/pyme-srv/` (setup, reenvío rsyslog, wordlists) y `lab/kali/run-case.sh`.
+- `scripts/collect-evidence.sh` (evidencias sin secretos) y `scripts/lab-report.py`
+  (detección, latencia y falsos positivos por caso).
+
+### Corregido (laboratorio)
+- **Timestamps (ADR-016).** El parser interpreta la hora en `SENTINEL_TZ`
+  (`America/Guayaquil`) y deduce el año. Se guarda en UTC y el heatmap agrupa en hora
+  local. Antes la hora local se guardaba como UTC: la UI quedaba desfasada 5 h y el
+  año se fijaba al arrancar.
+- `brute_force` y la severidad por ráfaga cuentan solo eventos SSH.
+- `smoke.sh` funciona desde otra VM sin secretos (`SMOKE_ADMIN_PASS`; la prueba 10
+  se omite sin `.env`). Las corridas seguidas ya no fallan por el rate limit de la
+  anterior.
+- `MANUAL_DESPLIEGUE_VM.md`: interfaz por hipervisor, smoke remoto sin copiar
+  secretos y ejemplo de logger por TCP.
+
+### Verificado (laboratorio, en local con tráfico simulado)
+- `go test -race` y `make verify` en verde; build y lint del frontend.
+- Por syslog TCP: 12 bloqueos UFW → `port_scan`; 8 fallos SSH → `brute_force`. Las
+  líneas `kern` ajenas a UFW se descartan.
+- `lab-report.py`: P4 y P8, 2/2 detectados, latencia 0,6 ± 0,1 s.
+- `collect-evidence.sh`: salida sin token ni contraseña.
+- Smoke local 10/10 y remoto sin secretos (1 SKIP).
+- Pendiente: ejecutar el laboratorio en VMware con Hydra y nmap reales.
+
+### Corregido (tarde)
+- **Syslog TCP descartaba mensajes.** `syslog(transport("tcp"))` solo aceptaba
+  framing por conteo de octetos (RFC 6587); `logger -T` y rsyslog envían por
+  salto de línea. Ahora `transport("auto")` (ADR-014). Verificado: TCP LF y
+  octet-count, RFC 3164 y 5424, y UDP → `logs/auth.log` → API.
+- **`auth.log` volvía a root 644.** syslog-ng lo creaba con `owner("root")` y
+  `perm(0644)`, deshaciendo `fix-perms`. Ahora `SENTINEL_UID:SENTINEL_GID` 640
+  (variables pasadas al contenedor `rsyslog`).
+- **Alerta fuera de horario para `sudo`/`su`.** El mensaje decía
+  `desde  a las …` (sin IP) y todas las alertas sin IP compartían un cooldown:
+  la de un usuario silenciaba la de otro durante 15 min. Ahora el mensaje dice
+  `(sudo local)` y el cooldown se agrupa por IP o, sin IP, por usuario.
+- **Carrera de datos en el motor de alertas.** `ResetCounters` (ticker) y
+  `Evaluate` (pipeline) modificaban el contador de fallos sin el mismo lock.
+
+### Datos
+- Purga aprobada de las 2364 filas heredadas sin `source_offset` (todas con
+  copia posicional por `raw_line`): 2692 → 328 eventos; `integrity_check` ok;
+  reinicio estable. Backup en `data/backups/sentinel.db.20261109-pre-purge`.
+
+### Añadido (tarde)
+- `internal/alerts/alerts_test.go`: 10 tests de reglas y motor (umbral de brute
+  force, horario y bordes, usuario inexistente, cooldown por IP/usuario, reset,
+  suscriptor lento, concurrencia con `-race`).
+- CI: `.github/workflows/verify.yml` ejecuta `make verify` en cada push y PR.
+- `README.md` en la raíz.
+- `frontend/.dockerignore`: el `COPY . .` del build ya no pisa `node_modules`.
+- `check-secrets` omite `config/.htpasswd` si no existe (checkout limpio/CI),
+  como ya hacía con los demás archivos.
+
+### Cambiado (tarde)
+- Frontend build con `node:22-alpine` (Node 18 sin soporte) y `npm ci`.
+- `balabit/syslog-ng` fijado en `4.12.0` (antes `latest`).
+- `AGENTS.md`, `docs/ESTADO_PROYECTO.md`, `docs/DECISIONES.md`: ya no dicen
+  "sin repositorio Git".
 
 ### Seguridad
 - **Permisos de datos personales.** `data/sentinel.db` (+ `-wal`/`-shm`) estaba en

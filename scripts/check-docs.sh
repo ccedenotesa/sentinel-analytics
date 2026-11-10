@@ -62,6 +62,7 @@ for f in \
   docs/TECHNICAL.md \
   docs/DECISIONES.md \
   docs/MANUAL_DESPLIEGUE_VM.md \
+  docs/MANUAL_PRUEBAS_VMWARE.md \
   docs/chat/CONTEXT_PACK.md \
   docs/chat/PROMPTS.md; do
   require_file "$f"

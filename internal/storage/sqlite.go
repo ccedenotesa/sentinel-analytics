@@ -48,8 +48,8 @@ func New(dbPath string, batchSize int, batchTimeout time.Duration) (*Store, erro
 	// Prepare the insert statement once — reused for all batch inserts
 	stmt, err := db.Prepare(`
 		INSERT OR IGNORE INTO security_events
-		(timestamp, ip_origin, username, result, event_type, severity, country, city, latitude, longitude, raw_line, source_file, source_inode, source_offset)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		(timestamp, ip_origin, username, result, event_type, severity, country, city, latitude, longitude, raw_line, source_file, source_inode, source_offset, dst_port, protocol)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`)
 	if err != nil {
 		db.Close()
@@ -133,6 +133,25 @@ func migrate(db *sql.DB) error {
 				return err
 			}
 		}
+	}
+
+	// v2.3: firewall events (UFW) carry destination port and protocol.
+	for col, def := range map[string]string{
+		"dst_port": "INTEGER NOT NULL DEFAULT 0",
+		"protocol": "TEXT NOT NULL DEFAULT ''",
+	} {
+		exists, err := columnExists(db, "security_events", col)
+		if err != nil {
+			return err
+		}
+		if !exists {
+			if _, err := db.Exec(fmt.Sprintf("ALTER TABLE security_events ADD COLUMN %s %s", col, def)); err != nil {
+				return err
+			}
+		}
+	}
+	if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS idx_event_type ON security_events(event_type)`); err != nil {
+		return err
 	}
 
 	// Safety net: the same line of the same file can only be stored once,
@@ -229,10 +248,11 @@ func (s *Store) flush(batch []*models.SecurityEvent) {
 			positions[ev.SourceFile] = models.FileOffset{Inode: ev.SourceInode, Offset: ev.SourceOffset}
 		}
 		res, err := stmt.Exec(
-			ev.Timestamp.Format(time.RFC3339),
+			// Stored in UTC so string comparisons on timestamp stay ordered.
+			ev.Timestamp.UTC().Format(time.RFC3339),
 			ev.IPOrigin, ev.Username, ev.Result, ev.EventType,
 			ev.Severity, ev.Country, ev.City, ev.Latitude, ev.Longitude,
-			ev.RawLine, ev.SourceFile, inode, offset,
+			ev.RawLine, ev.SourceFile, inode, offset, ev.DstPort, ev.Protocol,
 		)
 		if err != nil {
 			log.Printf("[storage] insert error: %v", err)

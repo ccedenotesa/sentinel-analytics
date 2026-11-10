@@ -141,6 +141,7 @@ export function EventsView({ start, end, refreshToken = 0 }: EventsViewProps) {
             <option value="all">Todos los resultados</option>
             <option value="success">Éxito</option>
             <option value="fail">Fallo</option>
+            <option value="blocked">Bloqueado</option>
             <option value="unknown">Desconocido</option>
           </select>
         </label>
@@ -156,6 +157,7 @@ export function EventsView({ start, end, refreshToken = 0 }: EventsViewProps) {
             <option value="ssh">SSH</option>
             <option value="sudo">sudo</option>
             <option value="su">su</option>
+            <option value="firewall">Firewall</option>
           </select>
         </label>
 

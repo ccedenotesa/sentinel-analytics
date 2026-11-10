@@ -13,3 +13,9 @@ scripts
 sentinel
 Makefile
 *.md
+.github
+lab
+evidence
+lab-cases.csv
+lab-output
+dist

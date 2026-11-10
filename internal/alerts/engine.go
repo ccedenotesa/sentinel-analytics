@@ -23,6 +23,10 @@ type Engine struct {
 	subscribers map[string]*Subscriber
 	mu          sync.RWMutex
 	cooldowns   map[string]time.Time // ruleName+key -> last alert time
+	// evalMu serializes rule evaluation (which mutates ctx) against
+	// ResetCounters, called from another goroutine.
+	evalMu sync.Mutex
+	now    func() time.Time // injectable clock for tests
 }
 
 // NewEngine creates an alert engine with the given rules.
@@ -32,11 +36,26 @@ func NewEngine(rules []Rule) *Engine {
 		ctx:         NewRuleContext(),
 		subscribers: make(map[string]*Subscriber),
 		cooldowns:   make(map[string]time.Time),
+		now:         time.Now,
 	}
+}
+
+// cooldownKey groups alerts of a rule by origin: the source IP, or the
+// username for local events (sudo/su) that carry no IP. Keying only by IP
+// made every local event share one cooldown, so one user's alert silenced
+// the others'.
+func cooldownKey(ruleName string, alert *models.Alert) string {
+	if alert.SourceIP != "" {
+		return ruleName + ":ip:" + alert.SourceIP
+	}
+	return ruleName + ":user:" + alert.Username
 }
 
 // Evaluate checks an event against all rules and broadcasts any triggered alerts.
 func (e *Engine) Evaluate(event *models.SecurityEvent) {
+	e.evalMu.Lock()
+	defer e.evalMu.Unlock()
+
 	for _, rule := range e.rules {
 		alert := rule.Evaluate(event, e.ctx)
 		if alert == nil {
@@ -44,18 +63,15 @@ func (e *Engine) Evaluate(event *models.SecurityEvent) {
 		}
 
 		// Check cooldown to prevent alert spam
-		cooldownKey := rule.Name + ":" + event.IPOrigin
-		e.mu.RLock()
-		lastAlert, exists := e.cooldowns[cooldownKey]
-		e.mu.RUnlock()
-
-		if exists && time.Since(lastAlert) < rule.Cooldown {
+		key := cooldownKey(rule.Name, alert)
+		now := e.now()
+		e.mu.Lock()
+		lastAlert, exists := e.cooldowns[key]
+		if exists && now.Sub(lastAlert) < rule.Cooldown {
+			e.mu.Unlock()
 			continue
 		}
-
-		// Update cooldown
-		e.mu.Lock()
-		e.cooldowns[cooldownKey] = time.Now()
+		e.cooldowns[key] = now
 		e.mu.Unlock()
 
 		log.Printf("[alert] %s: %s", rule.Name, alert.Message)
@@ -98,7 +114,8 @@ func (e *Engine) broadcast(alert *models.Alert) {
 
 // ResetCounters clears the brute-force counters. Called periodically.
 func (e *Engine) ResetCounters() {
-	e.mu.Lock()
+	e.evalMu.Lock()
 	e.ctx.RecentFailsByIP = make(map[string]int)
-	e.mu.Unlock()
+	e.ctx.PortsByIP = make(map[string]map[string]struct{})
+	e.evalMu.Unlock()
 }

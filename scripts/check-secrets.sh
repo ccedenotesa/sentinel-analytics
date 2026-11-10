@@ -36,8 +36,11 @@ done
 check_mode "config/.admin_pass" "600"
 # nginx worker (uid/gid 101) must read the bcrypt file. 640 when the host can
 # chgrp to gid 101 (recommended); 644 fallback when running unprivileged.
-HTPASSWD_MODE=$(stat -c '%a' config/.htpasswd 2>/dev/null || echo unknown)
-if [[ "$HTPASSWD_MODE" == "640" ]]; then
+# Ausente (checkout limpio o CI, antes de `make secrets`): nada que validar.
+HTPASSWD_MODE=$(stat -c '%a' config/.htpasswd 2>/dev/null || echo missing)
+if [[ "$HTPASSWD_MODE" == "missing" ]]; then
+  :
+elif [[ "$HTPASSWD_MODE" == "640" ]]; then
   echo "[OK] permisos config/.htpasswd = 640 (nginx gid 101)"
 elif [[ "$HTPASSWD_MODE" == "644" ]]; then
   echo "[OK] permisos config/.htpasswd = 644 (bcrypt; nginx puede leer)"

@@ -37,7 +37,7 @@ func NewSeverityEngine(threshold int, window time.Duration) *SeverityEngine {
 //   - Successful login outside business hours = MEDIUM
 func (s *SeverityEngine) Classify(event *models.SecurityEvent, offHoursStart, offHoursEnd int) {
 	// Track failed attempts for brute-force detection
-	if event.Result == models.ResultFail && event.IPOrigin != "" {
+	if event.Result == models.ResultFail && event.EventType == models.EventTypeSSH && event.IPOrigin != "" {
 		s.mu.Lock()
 		now := event.Timestamp
 		if now.IsZero() {

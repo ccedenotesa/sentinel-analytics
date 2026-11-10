@@ -8,6 +8,7 @@ import {
   useFailedByIP,
   useHealth,
   useHeatmap,
+  usePortTraffic,
   useSummary,
 } from './hooks/useApi';
 import { formatDateTime } from './lib/format';
@@ -19,6 +20,7 @@ import { EventsTimeline } from './components/charts/EventsTimeline';
 import { TopAttackers } from './components/charts/TopAttackers';
 import { EventTypeDonut } from './components/charts/EventTypeDonut';
 import { OffHoursHeatmap } from './components/charts/OffHoursHeatmap';
+import { PortTraffic } from './components/charts/PortTraffic';
 import { AlertsFeed } from './components/AlertsFeed';
 import { EventsTable } from './components/EventsTable';
 import { EventsView } from './components/EventsView';
@@ -55,6 +57,7 @@ export function App() {
   } = useSummary(start, end);
   const { stats, loading: statsLoading, refetch: refetchStats } = useFailedByIP(start, end, 10);
   const { heatmap, loading: heatmapLoading, refetch: refetchHeatmap } = useHeatmap(start, end);
+  const { ports, loading: portsLoading, refetch: refetchPorts } = usePortTraffic(start, end, 15);
   const { health, refetch: refetchHealth } = useHealth();
   const {
     alerts,
@@ -72,6 +75,7 @@ export function App() {
         refetchSummary(),
         refetchStats(),
         refetchHeatmap(),
+        refetchPorts(),
         refetchHealth(),
       ]);
       setRefreshToken((current) => current + 1);
@@ -171,6 +175,8 @@ export function App() {
                   <OffHoursHeatmap heatmap={heatmap} loading={heatmapLoading} />
                 </div>
               </div>
+
+              <PortTraffic ports={ports} loading={portsLoading} />
 
               <EventsTable
                 events={events}

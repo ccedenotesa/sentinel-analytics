@@ -95,7 +95,7 @@ watcher → parser.ParseLine() → geo.Enrich() → severityEngine.Classify()
 - **Parseo (Go regex):** el `Watcher` con `fsnotify` (inotify) tail-a los archivos del directorio. Solo procesa líneas completas (terminadas en `\n`); la posición de lectura (inodo + byte) se guarda en `ingest_offsets` en la misma transacción que los eventos, por lo que un reinicio continúa donde quedó y una rotación (inodo distinto) o truncado reinicia desde 0. Cada línea nueva pasa por `parser.ParseLine()`, que aplica 5 patrones regex compilados al arranque. Los benchmarks del parser están disponibles con `make bench`; no representan por sí solos el throughput E2E con SQLite y GeoIP.
 - **Enriquecimiento (GeoIP + severidad):** `geo.Enrich()` agrega país, ciudad, latitud y longitud; `severityEngine.Classify()` puede escalar la severidad según contexto acumulado (ventana deslizante).
 - **Almacenamiento (SQLite WAL):** los eventos se insertan en lotes dentro de una transacción, con WAL para lecturas concurrentes.
-- **Alertas (sliding window):** `alertEngine.Evaluate()` evalúa reglas (`brute_force`, `off_hours_access`, `invalid_user`) y empuja alertas a los suscriptores WebSocket. Reemplaza el polling de 30 s (`dcc.Interval`) de la versión Python por push sub-segundo.
+- **Alertas (sliding window):** `alertEngine.Evaluate()` evalúa reglas (`brute_force`, `off_hours_access`, `invalid_user`, `port_scan`) y empuja alertas a los suscriptores WebSocket. Reemplaza el polling de 30 s (`dcc.Interval`) de la versión Python por push sub-segundo.
 - **Presentación (React + ECharts):** el dashboard Dark Mode consume la API REST y el stream WebSocket.
 
 ### 2.3 Red Docker
@@ -146,7 +146,7 @@ en la interfaz de red; el firewall debe limitar el acceso.
 | Go | 1.22 | Solo para desarrollo/verificación local |
 | CGO | Habilitado | Requerido por `mattn/go-sqlite3` |
 | MaxMind GeoLite2 | `GeoLite2-City.mmdb` | Descarga manual; sin él no hay país/ciudad |
-| Node.js | 18+ (Docker `node:18-alpine`) | Build del frontend |
+| Node.js | 22 (Docker `node:22-alpine`) | Build del frontend |
 | Docker | Docker Engine + Compose v2+ | Tres servicios; no se usa Docker Desktop |
 | syslog-ng | v3.38 (`balabit/syslog-ng`) | Recolector de logs |
 | SO laboratorio | Ubuntu 24.04 LTS o Windows Server 2022 + WSL2 | Windows requiere validación en VM |
@@ -189,6 +189,8 @@ Valores leídos de `internal/config/config.go`, `docker-compose.yml` y
 | `SENTINEL_BRUTE_THRESHOLD` | int | `5` | Fallos que escalan a crítico |
 | `SENTINEL_OFFHOURS_START` | int | `8` | Inicio de horario laboral |
 | `SENTINEL_OFFHOURS_END` | int | `18` | Fin de horario laboral |
+| `SENTINEL_PORTSCAN_THRESHOLD` | int | `10` | Puertos distintos bloqueados por IP y minuto que disparan `port_scan` |
+| `SENTINEL_TZ` | string | `America/Guayaquil` | Zona IANA de los timestamps syslog |
 | `VITE_API_URL` | string | vacío | Solo desarrollo; vacío = same-origin |
 
 No existen variables de token para el frontend. Las variables WS antiguas fueron
@@ -227,7 +229,7 @@ Servicios:
 |---|---|---|---|
 | `sentinel-backend` | Dockerfile local | interno `:8080`, sin publicar | `./logs:/app/logs:ro` · `./data:/app/data` · `./config:/app/config:ro` |
 | `sentinel-frontend` | `frontend/Dockerfile` (Vite→nginx) | `${SENTINEL_BIND_IP}:${SENTINEL_HTTPS_PORT} → 443` | `./config/certs:/etc/nginx/certs:ro` · `./config/.htpasswd:/etc/nginx/.htpasswd:ro` |
-| `rsyslog` | `balabit/syslog-ng:latest` | `${SENTINEL_SYSLOG_BIND_IP}:${SENTINEL_SYSLOG_PORT} → 514/udp,tcp` | `./logs:/var/log/remote` · `./config/syslog-ng.conf` |
+| `rsyslog` | `balabit/syslog-ng:4.12.0` | `${SENTINEL_SYSLOG_BIND_IP}:${SENTINEL_SYSLOG_PORT} → 514/udp,tcp` | `./logs:/var/log/remote` · `./config/syslog-ng.conf` |
 
 El backend no se publica al host. El acceso es `https://<host>:8443`; en una VM
 hay que cambiar `SENTINEL_BIND_IP`, el SAN del certificado y los origins.
@@ -310,9 +312,9 @@ Eventos de seguridad paginados con filtros, ordenados por `timestamp DESC`.
 |---|---|---|---|
 | `ip` | string | — | Filtrar por IP de origen |
 | `username` | string | — | Filtrar por usuario |
-| `result` | string | — | `success`, `fail` o `unknown` |
+| `result` | string | — | `success`, `fail`, `blocked` o `unknown` |
 | `severity` | string | — | `low`, `medium`, `high` o `critical` |
-| `event_type` | string | — | `ssh`, `sudo` o `su` |
+| `event_type` | string | — | `ssh`, `sudo`, `su` o `firewall` |
 | `q` | string | — | Búsqueda textual en IP, usuario, país o ciudad (máx. 120) |
 | `limit` | int | 50 | Tamaño de página (máx. 500) |
 | `offset` | int | 0 | Desplazamiento de paginación |
@@ -365,7 +367,7 @@ Top N IPs por intentos fallidos.
 
 ### 6.4 `GET /api/stats/heatmap`
 
-Conteo de eventos por hora × día de semana.
+Conteo de eventos por hora × día de semana, en la hora local de `SENTINEL_TZ`.
 
 **Parámetros de query:** `start`, `end` (RFC3339 recomendado; fecha legacy aceptada).
 
@@ -376,6 +378,23 @@ Conteo de eventos por hora × día de semana.
   {"hour": 3, "weekday": 2, "count": 8}
 ]
 ```
+
+### 6.4b `GET /api/stats/port-traffic`
+
+Conexiones bloqueadas por el firewall (eventos `firewall`) agrupadas por puerto de
+destino y protocolo, de mayor a menor.
+
+**Parámetros de query:** `start`, `end`, `limit` (default 20, máx. 100).
+
+**Respuesta exitosa (`200`) — array de `StatsPortTraffic`:**
+
+```json
+[
+  {"port": 22, "protocol": "tcp", "severity": "low", "count": 14, "source_ips": 2}
+]
+```
+
+`port` es `0` para ICMP. `source_ips` cuenta las IPs de origen distintas.
 
 ### 6.5 `GET /api/stats/summary`
 
@@ -561,7 +580,7 @@ Severity:    "low", "medium", "high", "critical"
 
 **`StatsHeatmapCell`** — `hour` (int), `weekday` (int), `count` (int).
 
-**`StatsPortTraffic`** — `port` (int), `severity` (Severity), `count` (int). Definido como modelo pero **sin endpoint REST expuesto**.
+**`StatsPortTraffic`** — `port` (int), `protocol` (string), `severity` (Severity), `count` (int), `source_ips` (int). Lo devuelve `GET /api/stats/port-traffic`.
 
 ### 8.7 Inserción en lote
 
@@ -578,14 +597,17 @@ Definidas en `internal/alerts/rules.go`, evaluadas por `internal/alerts/engine.g
 | `brute_force` | critical | 5 min | `result == fail` y conteo de fallos ≥ umbral (default 5) | `bf-<IP>-<unix>` | `ALERTA: Posible brute-force detectado desde <IP> (<count> intentos fallidos)` |
 | `off_hours_access` | medium | 15 min | `result == success` y (fin de semana o fuera de 08:00–18:00) | `oh-<IP>-<unix>` | `Acceso fuera de horario: <user> desde <IP> a las <HH:MM>` |
 | `invalid_user` | high | 5 min | `severity == high` y `result == fail` | `iu-<IP>-<unix>` | `Intento con usuario inexistente '<user>' desde <IP>` |
+| `port_scan` | high | 5 min | `event_type == firewall` y ≥ `SENTINEL_PORTSCAN_THRESHOLD` (default 10) puertos/protocolo distintos bloqueados desde la misma IP en el minuto | `ps-<IP>-<unix>` | `Posible escaneo de puertos desde <IP> (<n> puertos distintos bloqueados)` |
 
-**Lógica de reset:** los contadores de fuerza bruta (`RecentFailsByIP`) se limpian cada 1 minuto mediante un goroutine en `main.go` que llama a `alertEngine.ResetCounters()`. El engine además aplica cooldown por clave `ruleName:IP` para evitar spam de alertas; si está activo, la alerta se omite.
+`brute_force` solo cuenta eventos `ssh`. Los eventos `firewall` usan `result == blocked`, así que no entran en fuerza bruta, KPIs de fallos ni Top IPs. Para `sudo`/`su` (sin IP), `off_hours_access` dice `<user> (sudo local)` y su ID usa `user-<usuario>`.
+
+**Lógica de reset:** los contadores de fuerza bruta (`RecentFailsByIP`) y de puertos (`PortsByIP`) se limpian cada 1 minuto mediante un goroutine en `main.go` que llama a `alertEngine.ResetCounters()`. El engine además aplica cooldown por regla y origen (`regla:ip:<IP>`, o `regla:user:<usuario>` si el evento no trae IP); si está activo, la alerta se omite. `SENTINEL_ALERT_COOLDOWN_S` no se aplica: los cooldowns son fijos por regla.
 
 ---
 
 ## 10. Motor de Parseo
 
-Definido en `internal/parser/parser.go`. Aplica 5 patrones regex compilados al arranque y reutilizados por todas las goroutines (principal ventaja de rendimiento frente a `re.search` de Python).
+Definido en `internal/parser/parser.go`. Aplica 6 patrones regex compilados al arranque y reutilizados por todas las goroutines (principal ventaja de rendimiento frente a `re.search` de Python).
 
 | Patrón | Ejemplo de línea | Result | EventType | Severidad base |
 |---|---|---|---|---|
@@ -594,15 +616,19 @@ Definido en `internal/parser/parser.go`. Aplica 5 patrones regex compilados al a
 | Sudo | `user : TTY=pts/0 ; PWD=/home/user ; USER=root ; COMMAND=/bin/ls` | success | sudo | medium |
 | Usuario inválido | `Invalid user admin from 1.2.3.4 port 22` | fail | ssh | high |
 | sesión su | `su: (to root) user on pts/0` | success | su | medium |
+| Bloqueo UFW | `kernel: [UFW BLOCK] ... SRC=1.2.3.4 ... PROTO=TCP ... DPT=3306` | blocked | firewall | low |
 
-**Normalización de timestamps:** el formato syslog (`Jan 31 14:22:01`) no incluye año; se corrige el doble espacio de los días de un dígito (`"Aug  3"` → `"Aug 3"`) con `strings.Fields`, se parsea con `time.Parse("Jan 2 15:04:05", ...)` y se inyecta el año actual (cacheado en `currentYear`).
+El bloqueo UFW guarda además `dst_port` (0 en ICMP) y `protocol`. syslog-ng solo
+deja pasar mensajes `kern` que contienen `[UFW BLOCK]` (`config/syslog-ng.conf`).
+
+**Normalización de timestamps:** el formato syslog (`Jan 31 14:22:01`) no trae año ni zona. Se corrige el doble espacio de los días de un dígito con `strings.Fields` y se interpreta la hora en `SENTINEL_TZ` (default `America/Guayaquil`; zoneinfo embebido con `time/tzdata`). El año es el actual, o el anterior si la fecha quedaría más de un día en el futuro (líneas de diciembre leídas en enero). Se almacena en UTC (RFC3339 `Z`); el heatmap agrupa en hora local.
 
 **Concurrencia:** `ParseLine()` es segura para uso concurrente, pero el pipeline
 actual procesa los eventos de forma secuencial. `SENTINEL_WORKERS` se conserva
 como configuración histórica y se registra en el arranque; no crea un pool de
 parseo. No prometas paralelismo por esa variable sin cambiar el pipeline.
 
-**Alcance:** solo líneas Linux de `sshd`, `sudo` y `su`. No se procesan Windows
+**Alcance:** solo líneas Linux de `sshd`, `sudo`, `su` y bloqueos de UFW. No se procesan Windows
 Event Log, JSON de otros agentes ni logs de aplicaciones.
 
 ---
@@ -713,6 +739,7 @@ El favicon es local: `public/sentinel.svg`. No se hotlinkean logos.
 | `useEventsPage` | `GET /api/events` | 15 s | Página + total (`X-Total-Count`) |
 | `useFailedByIP` | `GET /api/stats/failed-by-ip` | 30 s | Top IPs atacantes |
 | `useHeatmap` | `GET /api/stats/heatmap` | 60 s | Heatmap hora×día |
+| `usePortTraffic` | `GET /api/stats/port-traffic` | 30 s | Tráfico bloqueado por puerto |
 | `useAlertsWS` | WebSocket `/api/alerts/ws` | push | Alertas en vivo (cap 100) |
 | `useDateRange` | — | 60 s | Rangos `1h`, `6h`, `24h`, `7d`; envía RFC3339 |
 
@@ -737,8 +764,8 @@ interface SecurityEvent {
   timestamp: string;
   ip_origin: string;
   username: string;
-  result: 'success' | 'fail' | 'unknown';
-  event_type: 'ssh' | 'sudo' | 'su';
+  result: 'success' | 'fail' | 'blocked' | 'unknown';
+  event_type: 'ssh' | 'sudo' | 'su' | 'firewall';
   severity: 'low' | 'medium' | 'high' | 'critical';
   country: string;
   city: string;
@@ -817,12 +844,11 @@ Ambos usan `b.ReportAllocs()` para medir asignaciones de memoria por operación.
 ## 16. Troubleshooting
 
 - No existe TTL automático: los 90 días son una política/documento, no un proceso de borrado.
-- `StatsPortTraffic` está definido como modelo pero no tiene endpoint REST.
 - El bundle del frontend puede exceder 500 kB sin code-splitting.
 - El WebSocket rechaza origins no listados; revisa `SENTINEL_ALLOWED_ORIGINS` y el SAN.
 - `GeoLite2-City.mmdb` debe descargarse manualmente; si falta, `country`/`city` quedan vacíos.
 - Los offsets del watcher se persisten (`ingest_offsets`); reiniciar no reingesta. Filas anteriores a 2026-11-09 pueden seguir duplicadas en la DB local hasta una purga aprobada.
-- El parser usa `time.Parse` sin zona horaria: los timestamps de `auth.log` quedan en UTC. Revisar antes de producción.
+- Timestamps desfasados: `SENTINEL_TZ` y la zona horaria de los servidores monitoreados deben coincidir (syslog no transmite la zona). Las filas guardadas antes del 2026-11-09 tienen la hora local marcada como UTC.
 - `config/.htpasswd` debe ser legible por el worker de nginx: `640` (gid 101) o `644`; `600` produce 500.
 - `SENTINEL_WORKERS` no paraleliza el pipeline actual.
 - El parser no soporta Windows Event Log.

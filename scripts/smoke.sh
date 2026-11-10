@@ -7,14 +7,21 @@ ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 ENV_FILE="${ROOT_DIR}/.env"
 PASS_FILE="${ROOT_DIR}/config/.admin_pass"
 
-if [[ ! -f "$ENV_FILE" || ! -f "$PASS_FILE" ]]; then
-    echo "[-] Missing .env or config/.admin_pass. Run 'make secrets' first."
+# Uso remoto (otra VM, sin secretos copiados): exporta SMOKE_ADMIN_PASS y
+# SMOKE_BASE_URL. Sin .env, la prueba 10 (token en el bundle) se omite: solo
+# puede comprobarse en el servidor que conoce el token.
+if [[ -z "${SMOKE_ADMIN_PASS:-}" && ! -f "$PASS_FILE" ]]; then
+    echo "[-] Falta config/.admin_pass. Ejecuta 'make secrets' o exporta SMOKE_ADMIN_PASS."
     exit 1
 fi
 
-API_TOKEN=$(grep -E '^SENTINEL_API_TOKEN=' "$ENV_FILE" | cut -d '=' -f2-)
+API_TOKEN=""
+if [[ -f "$ENV_FILE" ]]; then
+    API_TOKEN=$(grep -E '^SENTINEL_API_TOKEN=' "$ENV_FILE" | cut -d '=' -f2- || true)
+fi
 ADMIN_USER="${SMOKE_ADMIN_USER:-soc-local}"
-ADMIN_PASS=$(cat "$PASS_FILE")
+ADMIN_PASS="${SMOKE_ADMIN_PASS:-$(cat "$PASS_FILE" 2>/dev/null || true)}"
+SKIPPED=0
 BASE_URL="${SMOKE_BASE_URL:-https://localhost:8443}"
 BASE_URL="${BASE_URL%/}"
 ORIGIN="${SMOKE_ORIGIN:-$BASE_URL}"
@@ -22,13 +29,22 @@ ORIGIN="${SMOKE_ORIGIN:-$BASE_URL}"
 echo "=== Starting Smoke Tests E2E (${BASE_URL}) ==="
 
 # Wait for a previous rate-limit window to expire so repeat runs are deterministic.
+WAITED=0
 for _ in $(seq 1 65); do
     CODE=$(curl -k -s -o /dev/null -w "%{http_code}" "${BASE_URL}/" || true)
     if [[ "$CODE" != "429" ]]; then
         break
     fi
+    WAITED=1
     sleep 1
 done
+# Salir del 429 solo significa que el exceso bajó de la ráfaga (20); las
+# pruebas siguientes lo volverían a llenar. A 30 r/m el exceso se vacía en
+# ~40 s: espera ese margen para que la corrida sea determinista.
+if [[ "$WAITED" == "1" ]]; then
+    echo "[i] rate limit activo de una corrida anterior; esperando 45 s..."
+    sleep 45
+fi
 
 # 1. https://<host>:8443/ sin credenciales -> 401
 echo -n "[1/10] ${BASE_URL}/ sin credenciales -> 401... "
@@ -76,6 +92,7 @@ if [[ "$BASE_URL" == "https://localhost:8443" || "$BASE_URL" == "https://127.0.0
     echo "OK"
 else
     echo "[5/10] SKIP: comprobación de backend local no aplica a ${BASE_URL}"
+    SKIPPED=$((SKIPPED + 1))
 fi
 
 # 6. Handshake WS a /api/alerts/ws con Basic Auth -> 101
@@ -134,6 +151,10 @@ echo "OK"
 
 # 10. Escanea el JS compilado y confirma que NO contiene el valor de SENTINEL_API_TOKEN
 echo -n "[10/10] SENTINEL_API_TOKEN ausente en JS frontend... "
+if [[ -z "$API_TOKEN" ]]; then
+    echo "SKIP (sin .env: ejecútala en el servidor)"
+    SKIPPED=$((SKIPPED + 1))
+else
 if [[ -d "${ROOT_DIR}/frontend/dist" ]]; then
     if grep -r "$API_TOKEN" "${ROOT_DIR}/frontend/dist" >/dev/null 2>&1; then
         echo "FAIL (secreto encontrado en frontend/dist)"
@@ -146,5 +167,10 @@ if echo "$INDEX_HTML" | grep -q "$API_TOKEN"; then
     exit 1
 fi
 echo "OK"
+fi
 
-echo "=== All 10 Smoke Tests PASSED ==="
+if [[ "$SKIPPED" -gt 0 ]]; then
+    echo "=== Smoke Tests PASSED ($SKIPPED omitida(s); ver SKIP arriba) ==="
+else
+    echo "=== All 10 Smoke Tests PASSED ==="
+fi

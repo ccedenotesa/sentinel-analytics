@@ -17,6 +17,7 @@ export const ruleLabels: Record<string, string> = {
   brute_force: 'Fuerza bruta',
   invalid_user: 'Usuario inexistente',
   off_hours_access: 'Fuera de horario',
+  port_scan: 'Escaneo de puertos',
 };
 
 export const rangeLabels: Record<string, string> = {

@@ -24,8 +24,10 @@ contradice este archivo, gana el código fuente y debes actualizar la documentac
 6. `docs/MANUAL_DESPLIEGUE_VM.md` para Ubuntu/Windows.
 7. `docs/HARNESS.md` para el protocolo de agentes, sensores y gates.
 
-No existe repositorio Git en este entorno. El changelog manual es la fuente de
-historial; no inventes commits, ramas ni tags.
+El código vive en el repositorio Git privado `ccedenotesa/sentinel-analytics`
+(remoto `origin`, SSH; rama `main`). `git log` es el historial de commits y
+`docs/CHANGELOG.md` el resumen legible; no inventes commits, ramas ni tags.
+CI (`.github/workflows/verify.yml`) ejecuta `make verify` en cada push.
 
 ## Stack
 
@@ -65,8 +67,10 @@ sentinel-analytics/
 - `sentinel-backend`: API interna `:8080`, sin puerto publicado al host.
 - `sentinel-frontend`: nginx en `:443` dentro del contenedor; publicado como
   `${SENTINEL_BIND_IP:-127.0.0.1}:${SENTINEL_HTTPS_PORT:-8443}`.
-- `rsyslog`: `514/udp` y `514/tcp`; bind configurable con
-  `SENTINEL_SYSLOG_BIND_IP` y `SENTINEL_SYSLOG_PORT`.
+- `rsyslog` (`balabit/syslog-ng:4.12.0`): `514/udp` y `514/tcp`; bind configurable con
+  `SENTINEL_SYSLOG_BIND_IP` y `SENTINEL_SYSLOG_PORT`. TCP acepta framing por
+  salto de línea y por conteo de octetos (`transport("auto")`, ADR-014).
+  `auth.log` se crea como `SENTINEL_UID:SENTINEL_GID` 640.
 - `sentinel-backend` corre sin root como `${SENTINEL_UID:-1000}:${SENTINEL_GID:-1000}`,
   con `umask 077`. `make up` ejecuta `scripts/fix-perms.sh`: `data/` 700 (DB 600),
   `logs/` 750 (archivos 640).
@@ -127,6 +131,8 @@ lo aplica. Si el daemon no responde, revisa Docker y permisos del usuario.
 | `SENTINEL_BRUTE_THRESHOLD` | `5` | Fallos que escalan a crítico |
 | `SENTINEL_OFFHOURS_START` | `8` | Inicio horario laboral |
 | `SENTINEL_OFFHOURS_END` | `18` | Fin horario laboral |
+| `SENTINEL_PORTSCAN_THRESHOLD` | `10` | Puertos distintos bloqueados/IP/min para `port_scan` |
+| `SENTINEL_TZ` | `America/Guayaquil` | Zona de los timestamps syslog (sin zona ni año) |
 | `VITE_API_URL` | vacío | Solo desarrollo; por defecto same-origin |
 
 No reintroduzcas las variables antiguas de WebSocket ni tokens de frontend.
@@ -142,7 +148,8 @@ público.
 - `GET /api/events/export?format=csv|json` — Bearer; mismos filtros, máx. 10.000.
 - `GET /api/stats/summary` — Bearer; agregados exactos para KPIs.
 - `GET /api/stats/failed-by-ip` — Bearer; top IPs.
-- `GET /api/stats/heatmap` — Bearer; hora × día.
+- `GET /api/stats/heatmap` — Bearer; hora × día (hora local de `SENTINEL_TZ`).
+- `GET /api/stats/port-traffic` — Bearer; bloqueos de firewall por puerto/protocolo.
 - `GET /api/alerts/ws` — Bearer + Origin allowlist.
 
 El backend no aplica CORS. El acceso de navegador es a través de nginx same-origin.
@@ -179,15 +186,17 @@ El backend no aplica CORS. El acceso de navegador es a través de nginx same-ori
 - TTL de 90 días documentado, sin borrado automático; purga manual e informativa.
 - KPIs usan `/api/stats/summary`; timeline/tabla compacta usan una muestra de 250.
 - RAT LOPDP imprimible con `window.print()`; no es certificación legal.
-- `StatsPortTraffic` definido sin endpoint.
 - Bundle frontend puede superar 500 kB.
 - GeoLite2 se descarga manualmente; sin él no hay país/ciudad.
 - Watcher con offsets persistidos (`ingest_offsets`, por inodo) desde 2026-11-09:
-  reiniciar ya no reingesta. Las filas anteriores a ese cambio (sin
-  `source_offset`) pueden seguir duplicadas en la DB local hasta una purga aprobada.
-- Parser solo Linux (`sshd`, `sudo`, `su`); Windows Event Log no soportado.
+  reiniciar ya no reingesta. Las filas heredadas sin `source_offset` se purgaron
+  el 2026-11-09 (backup en `data/backups/*.20261109-pre-purge`).
+- `SENTINEL_ALERT_COOLDOWN_S` se lee pero no se aplica: cada regla tiene su
+  cooldown fijo en `internal/alerts/rules.go` (5/15/5 min).
+- Parser solo Linux (`sshd`, `sudo`, `su` y bloqueos `[UFW BLOCK]`); Windows Event Log no soportado.
+- Laboratorio VMware (3 VMs, casos P1–P10): `docs/MANUAL_PRUEBAS_VMWARE.md`,
+  `lab/`, `scripts/collect-evidence.sh` y `scripts/lab-report.py`. Pendiente de ejecutar.
 - Bind y certificado por defecto son localhost; para VM hay que cambiarlos.
-- Sin repositorio Git; cambios registrados a mano.
 - Sin validación comercial con una PYME.
 
 ## Seguridad y LOPDP

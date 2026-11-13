@@ -14,12 +14,12 @@ import (
 var (
 	// SSH failed password: "Failed password for user from 1.2.3.4 port 22 ssh2"
 	reSSHFailed = regexp.MustCompile(
-		`(\w+\s+\d+\s+[\d:]+)\s+\S+\s+sshd\[\d+\]:\s+Failed password for (invalid user )?(.+?) from ([\d.]+) port (\d+)`,
+		`(\w+\s+\d+\s+[\d:]+)\s+\S+\s+sshd(?:-session)?\[\d+\]:\s+Failed password for (invalid user )?(.+?) from ([\d.]+) port (\d+)`,
 	)
 
 	// SSH accepted password: "Accepted password for user from 1.2.3.4 port 22 ssh2"
 	reSSHAccepted = regexp.MustCompile(
-		`(\w+\s+\d+\s+[\d:]+)\s+\S+\s+sshd\[\d+\]:\s+Accepted \w+ for (.+?) from ([\d.]+) port (\d+)`,
+		`(\w+\s+\d+\s+[\d:]+)\s+\S+\s+sshd(?:-session)?\[\d+\]:\s+Accepted \w+ for (.+?) from ([\d.]+) port (\d+)`,
 	)
 
 	// Sudo command: "user : TTY=pts/0 ; PWD=/home/user ; USER=root ; COMMAND=/bin/ls"
@@ -29,7 +29,7 @@ var (
 
 	// Invalid user attempt: "Invalid user admin from 1.2.3.4 port 22"
 	reInvalidUser = regexp.MustCompile(
-		`(\w+\s+\d+\s+[\d:]+)\s+\S+\s+sshd\[\d+\]:\s+Invalid user (.+?) from ([\d.]+)`,
+		`(\w+\s+\d+\s+[\d:]+)\s+\S+\s+sshd(?:-session)?\[\d+\]:\s+Invalid user (.+?) from ([\d.]+)`,
 	)
 
 	// su session: "su: (to root) user on pts/0" or "su: pam_unix(su:session): session opened for user root"

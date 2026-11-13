@@ -8,7 +8,42 @@ Formato basado en Keep a Changelog, sin promesa estricta de semver.
 
 ---
 
-## [Unreleased] — 2026-11-09
+## [Unreleased] — 2026-11-13
+
+### Corregido (laboratorio VMware)
+- **El parser no reconocía OpenSSH 9.8+ (commit `6f7d446`).** Desde 9.8 el demonio
+  registra los eventos de sesión como `sshd-session[pid]`; las regex exigían
+  `sshd[pid]`, así que los logs llegaban pero no generaban eventos ni alertas SSH.
+  Ahora aceptan `sshd(?:-session)?`. Tests nuevos con líneas reales de `pyme-srv`
+  (OpenSSH 10.2).
+- `lab/pyme-srv/setup.sh`:
+  - no aborta si falta `systemd-timesyncd`; avisa si el reloj no está sincronizado;
+  - añade `PerSourcePenalties no` cuando el sshd lo soporta (sin esto Hydra aborta
+    con "all children were disabled");
+  - aplica el límite de log de UFW con `systemctl restart ufw` en vez de
+    `ufw reload`, que lo devolvía a 3/min, y avisa si sigue en 3/min.
+  Pendiente: validar el script corregido en una `pyme-srv` limpia.
+
+### Ejecutado (laboratorio VMware, campaña del 2026-11-13)
+- P5, P6, P7 y P8: 3/3 detectados, sin falsos positivos (`alerts.log` de la campaña).
+- P4: 2/3 en ventana propia. La repetición 2 no generó alerta: el backend se reinició
+  con el Hydra de la repetición 1 aún activo y el cooldown de `brute_force` quedó
+  vigente. `lab-report.py` la marca detectada (122 s) porque la alerta de la
+  repetición 3 cae en su margen de gracia de 60 s.
+- P3 (línea base): sin validar. Se ejecutó el 2026-11-10 a las 03:08, fuera del
+  horario laboral que pide el manual, y `alerts.log` no cubre esa fecha.
+  El parser ya estaba corregido en la VM (primer evento `sshd-session` almacenado:
+  2026-11-10 01:26).
+- P8 repetición 1: los 24,7 s de latencia son un artefacto de medición. Los bloqueos
+  de UFW tienen hora 01:27:50 y la alerta salió a las 01:27:51 (~1 s real); el resto
+  transcurrió en Kali antes de que nmap enviara paquetes.
+- P10: en Sentinel, 8080 filtrado y 22, 514 y 8443 abiertos (22 es el SSH de
+  administración). Solo se sondearon esos cuatro puertos TCP y 514/udp.
+- P2 y P9 (resiliencia): sin evidencia en `evidence/`; no se pueden dar por validados.
+- Pendiente: repetir P3 (08:00–18:00, lun–vie), P4 repetición 2 (reiniciando el
+  backend después de que termine el Hydra anterior) y P9 guardando la salida.
+
+## 2026-11-09
 
 ### Añadido (laboratorio VMware / Capítulo III)
 - **Detección de escaneos de puertos (ADR-015).**

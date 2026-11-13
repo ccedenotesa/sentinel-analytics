@@ -102,8 +102,11 @@ sensores otra vez.
 - **Laboratorio VMware para el Capítulo III** (2026-11-09): manual
   `docs/MANUAL_PRUEBAS_VMWARE.md`, configuración de `pyme-srv` y Kali en `lab/`,
   evidencias con `scripts/collect-evidence.sh` y medición con `scripts/lab-report.py`.
-  Probado en local con tráfico simulado (P4/P8: detección 2/2, latencia ~0,6 s);
-  **pendiente ejecutar P1–P10 en VMware** con Hydra y nmap reales.
+  Probado en local con tráfico simulado (P4/P8: detección 2/2, latencia ~0,6 s).
+  Campaña en VMware ejecutada el 2026-11-13 con Hydra y nmap reales, tras corregir
+  el parser para OpenSSH 9.8+ (`sshd-session`): P5–P8 detectados 3/3 sin falsos
+  positivos. **Pendiente repetir P3** (se ejecutó de madrugada y sin registro de
+  alertas) **y P4 repetición 2** (suprimida por el cooldown; ver CHANGELOG).
 
 - Validación visual de la nueva UI en navegadores/dispositivos reales (no hay
   sensor automatizado de layout).
@@ -179,7 +182,7 @@ sensores otra vez.
 
 ## 7. Próximos pasos
 
-1. Montar el laboratorio VMware y ejecutar P1–P10 (3 repeticiones) según
+1. Repetir P3 (en horario laboral) y P4 repetición 2 en el laboratorio VMware según
    `docs/MANUAL_PRUEBAS_VMWARE.md`; volcar resultados en el kit del Capítulo III.
 2. Ejecutar `make doctor` en la VM Ubuntu limpia.
 3. Validar acceso desde otra VM: DNS/hosts, TLS, origin y smoke remoto.

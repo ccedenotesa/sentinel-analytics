@@ -58,6 +58,81 @@ func TestParseInvalidUser(t *testing.T) {
 	}
 }
 
+// OpenSSH 9.8+ splits the daemon: session events are logged as
+// "sshd-session[pid]" instead of "sshd[pid]". Lines taken from the VMware lab
+// (pyme-srv, OpenSSH 10.2).
+func TestParseSSHDSession(t *testing.T) {
+	cases := []struct {
+		name     string
+		line     string
+		result   models.EventResult
+		username string
+		severity models.Severity
+	}{
+		{
+			name:     "failed password",
+			line:     "Nov 10 01:28:04 pyme-srv sshd-session[21390]: Failed password for analista from 192.168.100.30 port 60560 ssh2",
+			result:   models.ResultFail,
+			username: "analista",
+			severity: models.SeverityMedium,
+		},
+		{
+			name:     "failed password, invalid user",
+			line:     "Nov 10 01:28:05 pyme-srv sshd-session[21391]: Failed password for invalid user admin from 192.168.100.30 port 60562 ssh2",
+			result:   models.ResultFail,
+			username: "admin",
+			severity: models.SeverityMedium,
+		},
+		{
+			name:     "accepted password",
+			line:     "Nov 10 01:30:00 pyme-srv sshd-session[21400]: Accepted password for analista from 192.168.100.30 port 60570 ssh2",
+			result:   models.ResultSuccess,
+			username: "analista",
+			severity: models.SeverityLow,
+		},
+		{
+			name:     "invalid user",
+			line:     "Nov 10 01:28:05 pyme-srv sshd-session[21391]: Invalid user admin from 192.168.100.30 port 60562",
+			result:   models.ResultFail,
+			username: "admin",
+			severity: models.SeverityHigh,
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			ev := ParseLine(c.line)
+			if ev == nil {
+				t.Fatal("expected event, got nil")
+			}
+			if ev.EventType != models.EventTypeSSH {
+				t.Errorf("expected EventTypeSSH, got %s", ev.EventType)
+			}
+			if ev.Result != c.result {
+				t.Errorf("expected result %s, got %s", c.result, ev.Result)
+			}
+			if ev.Username != c.username {
+				t.Errorf("expected username %q, got %q", c.username, ev.Username)
+			}
+			if ev.IPOrigin != "192.168.100.30" {
+				t.Errorf("expected IP '192.168.100.30', got %q", ev.IPOrigin)
+			}
+			if ev.Severity != c.severity {
+				t.Errorf("expected severity %s, got %s", c.severity, ev.Severity)
+			}
+		})
+	}
+}
+
+// Only "sshd" and "sshd-session" are accepted as process names.
+func TestParseSSHDOtherProcessIgnored(t *testing.T) {
+	for _, proc := range []string{"sshd-sessionx", "notsshd-other", "xsshd-fake"} {
+		line := fmt.Sprintf("Nov 10 01:28:04 pyme-srv %s[21390]: Failed password for analista from 192.168.100.30 port 60560 ssh2", proc)
+		if ev := ParseLine(line); ev != nil {
+			t.Errorf("process %q should not be parsed, got %+v", proc, ev)
+		}
+	}
+}
+
 func TestParseSudo(t *testing.T) {
 	line := "Aug 31 15:00:00 server sudo: admin : TTY=pts/0 ; PWD=/home/admin ; USER=root ; COMMAND=/bin/apt update"
 	ev := ParseLine(line)

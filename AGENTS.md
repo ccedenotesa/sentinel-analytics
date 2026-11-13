@@ -193,9 +193,11 @@ El backend no aplica CORS. El acceso de navegador es a través de nginx same-ori
   el 2026-11-09 (backup en `data/backups/*.20261109-pre-purge`).
 - `SENTINEL_ALERT_COOLDOWN_S` se lee pero no se aplica: cada regla tiene su
   cooldown fijo en `internal/alerts/rules.go` (5/15/5 min).
-- Parser solo Linux (`sshd`, `sudo`, `su` y bloqueos `[UFW BLOCK]`); Windows Event Log no soportado.
+- Parser solo Linux (`sshd` y `sshd-session` de OpenSSH 9.8+, `sudo`, `su` y bloqueos
+  `[UFW BLOCK]`); Windows Event Log no soportado. Las reglas SSH solo aceptan origen IPv4.
 - Laboratorio VMware (3 VMs, casos P1–P10): `docs/MANUAL_PRUEBAS_VMWARE.md`,
-  `lab/`, `scripts/collect-evidence.sh` y `scripts/lab-report.py`. Pendiente de ejecutar.
+  `lab/`, `scripts/collect-evidence.sh` y `scripts/lab-report.py`. Campaña ejecutada
+  el 2026-11-13; pendiente repetir P3 y P4 repetición 2 (ver `docs/CHANGELOG.md`).
 - Bind y certificado por defecto son localhost; para VM hay que cambiarlos.
 - Sin validación comercial con una PYME.
 

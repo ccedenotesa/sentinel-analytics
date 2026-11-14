@@ -382,8 +382,9 @@ ss -tn dst 192.168.100.10:514                    # conexión ESTAB hacia Sentine
 grep setup-check /opt/sentinel-analytics/logs/auth.log
 ```
 
-✅ **Control:** aparece la línea `setup-check` y en el dashboard (vista Eventos) un
-evento desde `192.0.2.1`.
+✅ **Control:** aparece la línea `setup-check` en `logs/auth.log`. No genera un evento
+en el dashboard: lleva la etiqueta `sentinel-setup` para no contaminar los conteos de la
+campaña (antes se registraba como un fallo SSH desde `192.0.2.1`).
 📸 **Snapshot** `pyme-base`.
 
 ---
@@ -445,6 +446,15 @@ cd /opt/sentinel-analytics && docker compose restart sentinel-backend
 El reinicio limpia el cooldown de alertas (5 min por IP) y los contadores. No pierde
 datos. **No** uses `docker compose up --force-recreate` en medio de la campaña: borra
 los logs del contenedor, que es donde quedan las alertas.
+
+> **Espera a que termine la herramienta de la repetición anterior** (Hydra tarda
+> ~1 min 20 s) antes de reiniciar el backend. Si reinicias mientras sigue atacando,
+> sus últimos intentos disparan la alerta en el backend recién arrancado y el cooldown
+> de 5 min silencia la repetición siguiente. Así se perdió P4 r2 el 2026-11-13.
+>
+> El reinicio entre repeticiones es un artificio de la prueba: en operación real, una
+> segunda oleada desde la misma IP antes de 5 min queda almacenada pero no genera una
+> alerta nueva. Decláralo como limitación al reportar los resultados.
 
 💀 **KALI**
 
@@ -516,6 +526,11 @@ semana), o cambia temporalmente el horario laboral para que "ahora" quede fuera:
 
 🛡️ **SENTINEL** — antes de P6/P7 (guarda primero la evidencia de lo anterior):
 
+> `docker compose up -d` **recrea** el contenedor del backend, y con él se pierden
+> sus logs, que es donde están las alertas. Por eso hay que ejecutar
+> `collect-evidence.sh` **antes de cada `up -d`** (aquí y al restaurar el horario).
+> En la fase 6 se unen todos los `backend.log` guardados.
+
 ```bash
 cd /opt/sentinel-analytics
 bash scripts/collect-evidence.sh antes-P6 --since "$(cat ~/inicio-campana.txt)"
@@ -533,9 +548,10 @@ bash kali/run-case.sh P7 1       # sudo remoto fuera de horario
 **Esperado:** P6 → "Acceso fuera de horario: analista desde 192.168.100.30"; P7 →
 "Acceso fuera de horario: analista (sudo local)".
 
-🛡️ **SENTINEL** — al terminar P6/P7, restaura el horario:
+🛡️ **SENTINEL** — al terminar P6/P7, guarda la evidencia y restaura el horario:
 
 ```bash
+bash scripts/collect-evidence.sh despues-P7 --since "$(cat ~/inicio-campana.txt)"
 sed -i 's/^SENTINEL_OFFHOURS_START=.*/SENTINEL_OFFHOURS_START=8/; s/^SENTINEL_OFFHOURS_END=.*/SENTINEL_OFFHOURS_END=18/' .env
 docker compose up -d sentinel-backend
 ```
@@ -552,22 +568,26 @@ muestra los bloqueos.
 
 #### P9 — Resiliencia (una vez)
 
+Todo lo de P9 se anota en `~/p9.txt` para poder reportarlo (el 2026-11-10 no se
+guardaron las horas ni los conteos y la prueba quedó solo con evidencia indirecta).
+
 **a) Reinicios sin duplicados.** 🛡️ **SENTINEL**
 
 ```bash
 cd /opt/sentinel-analytics
 cuenta() { sqlite3 "file:data/sentinel.db?mode=ro" "SELECT COUNT(*) FROM security_events;"; }
-cuenta
+echo "P9a antes: $(date -Is) $(cuenta)" | tee -a ~/p9.txt
 docker compose restart sentinel-backend && sleep 10 && docker compose restart sentinel-backend && sleep 10
-cuenta                           # debe ser el mismo número
+echo "P9a despues: $(date -Is) $(cuenta)" | tee -a ~/p9.txt   # debe ser el mismo número
 ```
 
 **b) Sentinel caído, sin pérdida.**
 
 ```bash
 # 🛡️ SENTINEL
-cuenta                           # anota el total antes
+echo "P9b antes: $(date -Is) $(cuenta)" | tee -a ~/p9.txt
 docker compose stop rsyslog
+echo "P9b rsyslog detenido: $(date -Is)" | tee -a ~/p9.txt
 ```
 
 ```bash
@@ -578,13 +598,15 @@ bash kali/run-case.sh P5 9
 ```bash
 # 🛡️ SENTINEL — espera 2 minutos y vuelve a levantar
 docker compose start rsyslog
+echo "P9b rsyslog iniciado: $(date -Is)" | tee -a ~/p9.txt
 sleep 60
-cuenta                           # debe haber subido en 3 o más (los intentos de P5 r9)
+echo "P9b despues: $(date -Is) $(cuenta)" | tee -a ~/p9.txt   # debe subir en 6 (3 intentos × 2 líneas)
 ```
 
 **Esperado:** los intentos de P5 r9 aparecen tras levantar rsyslog. La cola de
-`pyme-srv` los reenvía. Anota cuánto tardaron. El informe marcará P5 r9 como "no
-detectado a tiempo"; ese resultado se reporta aparte en la tabla de resiliencia.
+`pyme-srv` los reenvía. `~/p9.txt` deja las horas de parada y arranque y los conteos.
+`lab-report.py` excluye las repeticiones 9 del resumen de P5; P9 se reporta aparte, en
+la tabla de resiliencia, con los datos de `~/p9.txt`.
 
 #### P10 — Superficie expuesta (una vez) 💀 KALI
 
@@ -610,14 +632,24 @@ scp ~/lab/lab-cases.csv soc@192.168.100.10:/opt/sentinel-analytics/
 
 ```bash
 cd /opt/sentinel-analytics
-python3 scripts/lab-report.py lab-cases.csv
 bash scripts/collect-evidence.sh campana-final --since "$(cat ~/inicio-campana.txt)" --smoke
+# une los logs del backend de todas las recolecciones (P6/P7 recrean el contenedor)
+cat evidence/*/backend.log | sort -u > evidence/backend-campana.log
+python3 scripts/lab-report.py lab-cases.csv --alerts evidence/backend-campana.log
+cp ~/p9.txt evidence/ 2>/dev/null || true
 ls evidence/
 ```
 
 `lab-report.py` imprime por repetición: detectado, latencia, eventos, alertas y falsos
 positivos. También imprime el resumen por caso (detección x/3 y latencia media ±
 desviación) y guarda `evidence/lab-report-<fecha>.csv`.
+
+- `detectado = sin_datos` significa que el registro de alertas no cubre la ventana del
+  caso: **no** es una detección ni un "0 falsos positivos". Repite el caso o busca el
+  `backend.log` que lo cubra.
+- Cada ventana termina, como máximo, en el inicio del caso siguiente, así que una alerta
+  no puede contarse en dos repeticiones.
+- En P7 solo cuenta la alerta del `sudo` ("sudo local"), no la del inicio de sesión.
 
 `collect-evidence.sh` guarda en `evidence/<fecha>-campana-final/` los archivos
 `compose-ps`, `docker-stats`, `doctor`, `smoke`, `alerts.log`, `events.csv` y
@@ -633,6 +665,10 @@ scp -r kali@192.168.100.30:~/lab/lab-output C:\Users\Public\sentinel-evidence\ka
 ```
 
 ### 6.4 Volcar al Capítulo III
+
+> El kit `documents/Capitulo_III_Kit_Resultados.md` quedó superado: los resultados van
+> al Capítulo IV de la tesis (OneDrive `Proyecto_titulacion/02_capitulos_md/`,
+> Tablas 20 a 22). La tabla siguiente se conserva como guía de qué salida alimenta qué dato.
 
 | Salida | Tabla del kit (`documents/Capitulo_III_Kit_Resultados.md`) |
 |---|---|

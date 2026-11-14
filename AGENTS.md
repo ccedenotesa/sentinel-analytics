@@ -12,7 +12,7 @@ contradice este archivo, gana el código fuente y debes actualizar la documentac
 - Regulación: LOPDP Ecuador (Art. 9 base legal; Art. 4 definición de encargado;
   Art. 47 obligaciones del encargado; Art. 51 Registro Nacional)
 - Versión: 2.1.0 (`internal/api/server.go`, `/api/health`)
-- Fecha de este contexto: 2026-10-27
+- Fecha de este contexto: 2026-11-14
 
 ## Orden de fuentes de verdad
 
@@ -48,7 +48,7 @@ sentinel-analytics/
 ├── cmd/sentinel/main.go          → entrada, pipeline, shutdown
 ├── internal/config/config.go     → SENTINEL_* y defaults
 ├── internal/models/event.go      → modelos Go
-├── internal/parser/parser.go     → regex sshd/sudo/su
+├── internal/parser/parser.go     → regex sshd/sshd-session/sudo/su y UFW
 ├── internal/enrichment/          → GeoIP y severidad
 ├── internal/alerts/              → reglas y engine WebSocket
 ├── internal/storage/             → SQLite, queries y tests
@@ -94,7 +94,7 @@ make fix-perms    # data/ 700 (DB 600), logs/ 750 (640)
 make down         # detener
 make restart      # down + up
 make logs         # logs del backend
-make test         # go test ./... -v -count=1
+make test         # go test ./cmd/... ./internal/... -v -count=1
 make bench        # benchmarks del parser
 make smoke        # smoke E2E de 10 pruebas
 make verify       # tests, vet, build/lint, compose, docs, secretos
@@ -180,6 +180,11 @@ El backend no aplica CORS. El acceso de navegador es a través de nginx same-ori
 - Puertas humanas: exponer 8443/514, usar `0.0.0.0`, rotar secretos, cambiar
   TLS, habilitar WSL2/Hyper-V, purgar DB, desplegar producción y aprobar el
   manual final.
+
+## Reglas de alerta
+
+`internal/alerts/rules.go`: `brute_force` (critical, 5 min), `invalid_user` (high, 5 min),
+`off_hours_access` (medium, 15 min) y `port_scan` (high, 5 min; ADR-015).
 
 ## Limitaciones conocidas
 

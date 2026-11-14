@@ -50,17 +50,17 @@ interface RatRow {
 const ratRows: RatRow[] = [
   {
     field: 'Actividad de tratamiento',
-    value: 'Monitoreo defensivo de autenticación SSH, sudo y su en servidores de la PYME.',
+    value: 'Monitoreo defensivo de autenticación SSH, sudo y su, y de bloqueos del cortafuegos UFW, en servidores de la PYME.',
   },
   {
     field: 'Finalidad',
     value:
-      'Detectar fuerza bruta, accesos anómalos y eventos fuera de horario; generar alertas y evidencia forense.',
+      'Detectar fuerza bruta, accesos anómalos, eventos fuera de horario y escaneos de puertos; generar alertas y evidencia forense.',
   },
   {
     field: 'Categorías de datos',
     value:
-      'Identificadores técnicos: IP de origen, usuario del sistema, timestamp, resultado del intento, país/ciudad aproximada y línea cruda del log.',
+      'Identificadores técnicos: IP de origen, usuario del sistema, timestamp, resultado del intento, puerto y protocolo bloqueados, país/ciudad aproximada y línea cruda del log (en los bloqueos de UFW incluye direcciones MAC).',
   },
   {
     field: 'Base legal',
@@ -69,7 +69,7 @@ const ratRows: RatRow[] = [
   },
   {
     field: 'Titulares',
-    value: 'Usuarios administrativos y cuentas de servicio presentes en los logs de autenticación.',
+    value: 'Usuarios administrativos y cuentas de servicio presentes en los logs de autenticación, y titulares de las IP cuyas conexiones bloquea el cortafuegos.',
   },
   {
     field: 'Destinatarios',

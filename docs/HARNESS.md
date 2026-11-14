@@ -37,7 +37,8 @@ documentación en el mismo cambio.
 
 | Sensor | Comando | Qué prueba | Cuándo |
 |---|---|---|---|
-| Unit tests | `make test` | Parser, auth, storage, health | Cada cambio Go |
+| Unit tests | `make test` | Alerts, api (auth, health, handlers), parser, storage, watcher | Cada cambio Go |
+| Lab report | `python3 scripts/test_lab_report.py` | Ventanas, P7 por sudo, `sin_datos` y exclusión de P9 en `lab-report.py` | Cada cambio de `scripts/lab-report.py` |
 | Vet | `go vet ./...` | Errores estáticos probables | Cada cambio Go |
 | Frontend build | `cd frontend && npm run build` | TypeScript + bundle | Cada cambio UI |
 | Frontend lint | `cd frontend && npm run lint` | Reglas ESLint | Cada cambio UI |
@@ -85,7 +86,7 @@ Cada cambio relevante actualiza:
 - `docs/ESTADO_PROYECTO.md` — si cambió el estado, pendientes o riesgos.
 - `AGENTS.md` / `docs/TECHNICAL.md` — si cambió contrato, variable, puerto o API.
 
-No hay Git. El changelog es la única historia; no inventes commits.
+El historial está en Git (`ccedenotesa/sentinel-analytics`, rama `main`) y `docs/CHANGELOG.md` lo resume; no inventes commits, ramas ni tags.
 
 ## Contrato de tarea para un agente
 

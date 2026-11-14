@@ -42,6 +42,11 @@ ARTIFACTS=(
   scripts/doctor.sh
   scripts/build-chat-context.sh
   scripts/simulate_attacks.py
+  scripts/lab-report.py
+  scripts/collect-evidence.sh
+  lab/pyme-srv/setup.sh
+  lab/pyme-srv/60-sentinel-forward.conf
+  lab/kali/run-case.sh
   internal/config/config.go
   internal/api/server.go
   internal/api/handlers.go
@@ -52,6 +57,8 @@ ARTIFACTS=(
   internal/parser/parser.go
   internal/alerts/rules.go
   internal/alerts/engine.go
+  internal/models/event.go
+  internal/enrichment/severity.go
   cmd/sentinel/main.go
   docs/ESTADO_PROYECTO.md
   docs/CHANGELOG.md
@@ -59,6 +66,8 @@ ARTIFACTS=(
   docs/DECISIONES.md
   docs/HARNESS.md
   docs/MANUAL_DESPLIEGUE_VM.md
+  docs/MANUAL_PRUEBAS_VMWARE.md
+  docs/CUMPLIMIENTO_LOPDP.md
 )
 
 for rel in "${ARTIFACTS[@]}"; do

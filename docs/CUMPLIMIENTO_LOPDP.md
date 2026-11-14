@@ -5,7 +5,7 @@
 > abogado.** Las citas se contrastaron con fuentes oficiales; cualquier cambio
 > normativo posterior debe revalidarse.
 >
-> Última revisión: 2026-10-27.
+> Última revisión: 2026-11-14 (inventario de datos ampliado con los bloqueos de UFW, ADR-015).
 
 ## 1. Fuentes oficiales
 
@@ -28,7 +28,9 @@ Fuentes secundarias consultadas solo como contexto, **no como norma**:
 ### 2.1 Rol LOPDP
 
 Sentinel Analytics EC procesa datos de autenticación (IP, usuario, timestamp y
-geolocalización derivada) **en nombre de la PYME cliente**. En ese escenario
+geolocalización derivada) y, desde ADR-015, los bloqueos del cortafuegos UFW del
+servidor monitoreado (IP de origen, puerto y protocolo de destino, y la línea cruda,
+que incluye las direcciones MAC de la trama) **en nombre de la PYME cliente**. En ese escenario
 actúa como **Encargado del Tratamiento** conforme a la definición del Art. 4 de
 la LOPDP; la PYME es la **Responsable del Tratamiento**.
 
@@ -61,7 +63,7 @@ verificar el Catálogo Nacional. Esa calificación activa obligaciones adicional
 | Obligación | Base | Sujeto | Evidencia en Sentinel | Estado |
 |---|---|---|---|---|
 | Base legal y licitud | Art. 9 | Responsable; el Encargado ejecuta la instrucción | Interés legítimo declarado para seguridad y minimización | Parcial |
-| Minimización y finalidad | Arts. 9 y 47 | Ambos | Solo metadatos de autenticación; no contraseñas | Implementado |
+| Minimización y finalidad | Arts. 9 y 47 | Ambos | Metadatos de autenticación y de bloqueos UFW; no contraseñas. `raw_line` de UFW conserva el campo `MAC=` | Parcial: valorar recortar `MAC=` en el parser |
 | Registro interno de actividades (RAT) | Art. 47 (responsabilidad proactiva) | Responsable; el Encargado colabora | RAT imprimible en la pestaña LOPDP | Parcial: borrador técnico |
 | Registro Nacional de Protección de Datos | Art. 51 | Responsable | No evidenciado en el repositorio | No evidenciado |
 | Evaluación de Impacto (EIPD) | Art. 42 | Responsable, con apoyo del Encargado | No evidenciada | No evidenciada; evaluar alto riesgo |

@@ -78,7 +78,7 @@ Advertencias obligatorias:
 - El backend no se publica en 8080.
 - No uses 0.0.0.0 sin firewall.
 - El token nunca va al navegador.
-- Los offsets del watcher se persisten; la DB puede tener duplicados heredados.
+- Los offsets del watcher se persisten; reiniciar no reingesta (los duplicados antiguos ya se purgaron).
 - La purga de datos requiere backup previo.
 
 Entrega pasos numerados, comandos copiables y criterios verificables.

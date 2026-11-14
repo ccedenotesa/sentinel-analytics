@@ -18,6 +18,7 @@ require() {
 require go
 require npm
 require docker
+require python3
 
 export CGO_ENABLED=1
 
@@ -25,6 +26,9 @@ GO_PACKAGES="./cmd/... ./internal/..."
 
 step "Go tests"
 go test $GO_PACKAGES -count=1
+
+step "Lab report tests"
+python3 scripts/test_lab_report.py
 
 step "Go vet"
 go vet $GO_PACKAGES

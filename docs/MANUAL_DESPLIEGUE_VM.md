@@ -432,11 +432,12 @@ docker compose start sentinel-backend
 `VACUUM` requiere espacio libre temporal. Si la DB es grande, programa la ventana
 y verifica el espacio antes.
 
-### Duplicados heredados
+### Posición de lectura y duplicados
 
 Desde 2026-11-09 el watcher guarda su posición en `ingest_offsets` (por inodo) y
-reiniciar no reingesta. Las DB creadas antes pueden conservar duplicados, y el
-primer arranque tras actualizar reingesta `logs/auth.log` una última vez.
+reiniciar no reingesta. Solo una DB creada antes de esa fecha y no actualizada
+desde entonces reingesta `logs/auth.log` una última vez al primer arranque; la DB
+de desarrollo ya se purgó el 2026-11-09.
 
 - Haz backup antes de actualizar.
 - Rotar `logs/auth.log` es seguro: un inodo nuevo se lee desde el inicio.
@@ -460,7 +461,8 @@ No ejecutes un `DELETE` masivo sin backup y revisión.
 
 ### Actualización y rollback
 
-No hay Git. Antes de actualizar, conserva el árbol actual y un backup de datos:
+El código se actualiza con Git (`git pull` en la rama `main`). Antes de actualizar, conserva
+el árbol actual y un backup de datos, porque la base de datos no está en Git:
 
 ```bash
 sudo tar -czf /var/backups/sentinel/app-$(date +%F).tar.gz \

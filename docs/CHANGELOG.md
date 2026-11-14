@@ -8,6 +8,40 @@ Formato basado en Keep a Changelog, sin promesa estricta de semver.
 
 ---
 
+## [Unreleased] — 2026-11-14
+
+### Corregido (medición del laboratorio)
+- **`scripts/lab-report.py` inflaba resultados.**
+  - Las ventanas de los casos se solapaban: una alerta de la repetición siguiente contaba como detección de la anterior. Así salía detectada P4 repetición 2.
+  - En P7 contaba la alerta del inicio de sesión en lugar de la del `sudo`.
+  - Una ventana sin registro de alertas salía como "0 falsos positivos", como pasó con P3.
+  Ahora cada ventana termina en el inicio del caso siguiente, P7 exige la alerta "sudo local", las ventanas sin cobertura se marcan `sin_datos` y las repeticiones ≥ 9 (P9) no entran en el resumen de P5. Nuevas pruebas en `scripts/test_lab_report.py`, incluidas en `make verify`.
+  Al reprocesar la evidencia del 2026-11-13: P4 queda en 2/3, P3 en `sin_datos`, y la latencia de P7 medida contra el `sudo` es de 1,3 a 1,7 s.
+- **`docs/MANUAL_PRUEBAS_VMWARE.md`:**
+  - avisa de que `up -d` en P6/P7 recrea el contenedor y borra las alertas, y que hay que ejecutar `collect-evidence.sh` antes;
+  - pide esperar a que termine la herramienta anterior antes de reiniciar el backend;
+  - registra P9 en `~/p9.txt`;
+  - la fase 6.2 une todos los `backend.log` y los pasa con `--alerts`.
+- **`lab/pyme-srv/setup.sh`:** el `ufw reset` se detiene si la sesión SSH podría quedarse sin acceso (continuar con `UFW_RESET_OK=1`). La línea `setup-check` lleva una etiqueta propia para no crear un evento SSH falso.
+
+### Añadido
+- `scripts/kpi/`: scripts de la campaña de KPIs del 2026-11-09, que antes solo estaban en OneDrive, con README.
+- `scripts/check-docs.sh` compara la documentación con el código: versión, rutas de la API, reglas de alerta y frases obsoletas.
+- El paquete de contexto para chat incluye el laboratorio, `lab-report.py`, `CUMPLIMIENTO_LOPDP.md`, el modelo de eventos y la severidad.
+
+### Documentación
+- Alineada con el código:
+  - `ESTADO_PROYECTO.md`: la versión es 2.1.0, no 2.1.1;
+  - `TECHNICAL.md`: 6 regex, filtro UFW, permisos de `auth.log`, flags del simulador, glosario;
+  - `DECISIONES.md` (ADR-007), `Manual_Visual` (`port_scan`), `MANUAL_DESPLIEGUE_VM.md` (Git, duplicados), `HARNESS.md`, `AGENTS.md` (reglas), `chat/CONTEXT_PACK.md`, `chat/PROMPTS.md` y `frontend/README.md` (Node 22).
+- LOPDP: `CUMPLIMIENTO_LOPDP.md` y el RAT de la pestaña LOPDP declaran los bloqueos de UFW, cuya `raw_line` conserva direcciones MAC.
+- `config/syslog-ng.conf`: `@version` pasa a 4.12. Validado con `syslog-ng --syntax-only` en la imagen 4.12.0; se aplica en el próximo `make up`.
+
+### Verificación
+- `make verify` en verde, con 6 pruebas de `lab-report.py`.
+- `make context` regenerado; los paquetes de chat del 2026-10-26 se borraron.
+- `check-docs.sh` detecta una versión y una ruta inyectadas a propósito en una copia.
+
 ## [Unreleased] — 2026-11-13
 
 ### Corregido (laboratorio VMware)
@@ -39,7 +73,11 @@ Formato basado en Keep a Changelog, sin promesa estricta de semver.
   transcurrió en Kali antes de que nmap enviara paquetes.
 - P10: en Sentinel, 8080 filtrado y 22, 514 y 8443 abiertos (22 es el SSH de
   administración). Solo se sondearon esos cuatro puertos TCP y 514/udp.
-- P2 y P9 (resiliencia): sin evidencia en `evidence/`; no se pueden dar por validados.
+- P2: sin evidencia en `evidence/`.
+- P9 (resiliencia): evidencia indirecta solo de la parte (b). Las cuatro ejecuciones
+  "P5 r9" del 2026-11-10 se hicieron con el receptor detenido y sus 24 eventos quedaron
+  almacenados tras cada arranque de syslog-ng (`events.csv`, `rsyslog.log`). No se
+  guardaron los conteos de la parte (a) ni las horas de detención.
 - Pendiente: repetir P3 (08:00–18:00, lun–vie), P4 repetición 2 (reiniciando el
   backend después de que termine el Hydra anterior) y P9 guardando la salida.
 

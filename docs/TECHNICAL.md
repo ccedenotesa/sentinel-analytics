@@ -91,8 +91,8 @@ watcher → parser.ParseLine() → geo.Enrich() → severityEngine.Classify()
 
 ### 2.2 Capas del sistema
 
-- **Recolección (rsyslog/syslog-ng):** recibe logs de autenticación vía UDP/TCP en el puerto 514, filtra por `facility(auth, authpriv)` y los escribe en `/var/log/remote/auth.log`.
-- **Parseo (Go regex):** el `Watcher` con `fsnotify` (inotify) tail-a los archivos del directorio. Solo procesa líneas completas (terminadas en `\n`); la posición de lectura (inodo + byte) se guarda en `ingest_offsets` en la misma transacción que los eventos, por lo que un reinicio continúa donde quedó y una rotación (inodo distinto) o truncado reinicia desde 0. Cada línea nueva pasa por `parser.ParseLine()`, que aplica 5 patrones regex compilados al arranque. Los benchmarks del parser están disponibles con `make bench`; no representan por sí solos el throughput E2E con SQLite y GeoIP.
+- **Recolección (rsyslog/syslog-ng):** recibe logs vía UDP/TCP en el puerto 514, acepta `facility(auth, authpriv)` y, de `kern`, solo las líneas `[UFW BLOCK]` (ADR-015), y los escribe en `/var/log/remote/auth.log`.
+- **Parseo (Go regex):** el `Watcher` con `fsnotify` (inotify) tail-a los archivos del directorio. Solo procesa líneas completas (terminadas en `\n`); la posición de lectura (inodo + byte) se guarda en `ingest_offsets` en la misma transacción que los eventos, por lo que un reinicio continúa donde quedó y una rotación (inodo distinto) o truncado reinicia desde 0. Cada línea nueva pasa por `parser.ParseLine()`, que aplica 6 patrones regex compilados al arranque (UFW, SSH fallido, SSH aceptado, sudo, usuario inválido y su; los de SSH aceptan `sshd` y `sshd-session`). Los benchmarks del parser están disponibles con `make bench`; no representan por sí solos el throughput E2E con SQLite y GeoIP.
 - **Enriquecimiento (GeoIP + severidad):** `geo.Enrich()` agrega país, ciudad, latitud y longitud; `severityEngine.Classify()` puede escalar la severidad según contexto acumulado (ventana deslizante).
 - **Almacenamiento (SQLite WAL):** los eventos se insertan en lotes dentro de una transacción, con WAL para lecturas concurrentes.
 - **Alertas (sliding window):** `alertEngine.Evaluate()` evalúa reglas (`brute_force`, `off_hours_access`, `invalid_user`, `port_scan`) y empuja alertas a los suscriptores WebSocket. Reemplaza el polling de 30 s (`dcc.Interval`) de la versión Python por push sub-segundo.
@@ -517,8 +517,8 @@ La DB y `auth.log` contienen IP y usuario (datos personales, LOPDP).
 |---|---|---|
 | `data/` y `data/backups/` | `700` | `SENTINEL_UID:SENTINEL_GID` |
 | `data/sentinel.db`, `-wal`, `-shm`, backups | `600` | idem |
-| `logs/` | `750` | idem (rsyslog escribe como root) |
-| `logs/*.log` | `640` (o `644` si lo crea syslog-ng; el directorio 750 lo protege) | idem / root |
+| `logs/` | `750` | idem |
+| `logs/*.log` | `640` | idem (syslog-ng crea `auth.log` como `SENTINEL_UID:SENTINEL_GID` 640) |
 
 El backend fija `umask 077` y al abrir la DB aplica `chmod 600`. `make verify`
 (check-secrets) falla si los modos no coinciden.
@@ -801,9 +801,10 @@ python3 scripts/simulate_attacks.py --scenario brute_force --count 20 --delay 0.
 
 | Flag | Tipo | Default | Descripción |
 |---|---|---|---|
-| `--scenario` | string | `brute_force` | `normal`, `brute_force`, `off_hours` o `all` |
+| `--scenario` | string | `brute_force` | `normal`, `brute_force`, `off_hours`, `port_scan` o `all` |
 | `--count` | int | 15 | Cantidad de eventos a generar |
 | `--delay` | float | 0.1 | Retardo en segundos entre eventos |
+| `--syslog` | `HOST[:PUERTO]` | — | Envía las líneas por syslog TCP (como rsyslog) en vez de escribir `logs/auth.log` |
 
 ### 14.2 Escenarios
 
@@ -812,6 +813,7 @@ python3 scripts/simulate_attacks.py --scenario brute_force --count 20 --delay 0.
 | `normal` | Acceso legítimo desde IPs privadas | 80% SSH accepted, 20% sudo |
 | `brute_force` | Intentos rápidos desde una IP pública | 50% `Failed password for invalid user`, 50% `Failed password for` |
 | `off_hours` | Logins exitosos con timestamp nocturno (03:15 AM) | 100% `Accepted password for` |
+| `port_scan` | Bloqueos de UFW desde una IP a puertos distintos | 100% líneas `kernel: [UFW BLOCK]` |
 | `all` | Secuencia combinada | `normal(5)` → `brute_force(count)` → `off_hours(3)` |
 
 ### 14.3 IPs usadas
@@ -847,7 +849,7 @@ Ambos usan `b.ReportAllocs()` para medir asignaciones de memoria por operación.
 - El bundle del frontend puede exceder 500 kB sin code-splitting.
 - El WebSocket rechaza origins no listados; revisa `SENTINEL_ALLOWED_ORIGINS` y el SAN.
 - `GeoLite2-City.mmdb` debe descargarse manualmente; si falta, `country`/`city` quedan vacíos.
-- Los offsets del watcher se persisten (`ingest_offsets`); reiniciar no reingesta. Filas anteriores a 2026-11-09 pueden seguir duplicadas en la DB local hasta una purga aprobada.
+- Los offsets del watcher se persisten (`ingest_offsets`); reiniciar no reingesta. Las filas duplicadas anteriores al 2026-11-09 se purgaron ese día (backup en `data/backups/*.20261109-pre-purge`).
 - Timestamps desfasados: `SENTINEL_TZ` y la zona horaria de los servidores monitoreados deben coincidir (syslog no transmite la zona). Las filas guardadas antes del 2026-11-09 tienen la hora local marcada como UTC.
 - `config/.htpasswd` debe ser legible por el worker de nginx: `640` (gid 101) o `644`; `600` produce 500.
 - `SENTINEL_WORKERS` no paraleliza el pipeline actual.
@@ -913,7 +915,6 @@ Se recomienda validación legal (oficial de protección de datos) antes del prim
 - **SIEM** — Security Information and Event Management.
 - **SOC** — Security Operations Center.
 - **fsnotify** — Biblioteca Go de notificación de archivos (inotify).
-- **chi** — Router HTTP del framework Go usado en el baseline Python v1.0 (no usado en v2.1).
 - **uvicorn** — Servidor ASGI del baseline Python v1.0 (no usado en v2.1).
 - **ECharts** — Biblioteca de visualización de datos por Apache.
 - **event loop** — Bucle de eventos del runtime.

@@ -156,7 +156,8 @@ Cada cambio de contrato debe actualizar las capas afectadas en el mismo cambio.
 
 - (+) Menos deriva documental.
 - (−) Más disciplina en cada cambio.
-- No hay Git: el changelog manual es la historia.
+- (Al redactar este ADR no había Git; desde 2026-11-09 el historial está en Git y el
+  changelog lo resume.)
 
 ---
 
@@ -164,7 +165,8 @@ Cada cambio de contrato debe actualizar las capas afectadas en el mismo cambio.
 
 **Fecha:** 2026-10-25  
 **Estado:** aceptada con limitación  
-**Contexto:** El parser reconoce `sshd`, `sudo` y `su` de Linux. No hay parser de
+**Contexto:** El parser reconoce `sshd` (y `sshd-session` de OpenSSH 9.8+), `sudo` y `su`
+de Linux, y los bloqueos `[UFW BLOCK]` del cortafuegos (ADR-015). No hay parser de
 Windows Event Log.
 
 **Decisión:**

@@ -254,6 +254,9 @@ El backoff sigue `delay × 2^intentos`, con delay inicial de 1000 ms y máximo 1
 | `brute_force` | critical | `ShieldAlert` | 5 min |
 | `invalid_user` | high | `UserX` | 5 min |
 | `off_hours_access` | medium | `Clock` | 15 min |
+| `port_scan` | high | `Radar` | 5 min |
+
+El panel incluye además el gráfico **Tráfico bloqueado por puerto** (`PortTraffic`, desde `/api/stats/port-traffic`), y la vista Eventos admite el tipo `firewall` y el resultado `blocked`.
 
 > **Nota de diseño:** el backend **descarta** alertas si el canal está lleno (buffer de 32). El panel puede mostrar un aviso discreto "Es posible que se hayan omitido alertas por alto volumen" si detecta saltos de ritmo.
 

@@ -1,6 +1,6 @@
 # Sentinel Analytics EC — Context Pack para Chat externo
 
-Fecha del snapshot: 2026-10-25  
+Fecha del snapshot: 2026-11-14 (actualizado; la versión anterior era del 2026-10-25)  
 Versión de aplicación: 2.1.0  
 Repositorio local: `/home/ztarboy/Cibersecurity_Degree_Program/sentinel-analytics`  
 Destino previsto: ChatGPT, Claude o Gemini web (sin acceso directo al repositorio).
@@ -68,7 +68,7 @@ El backend registra `v2.1.0`; `/api/health` devuelve:
 fuente syslog :514
   → syslog-ng → logs/auth.log
   → watcher fsnotify
-  → parser (sshd/sudo/su)
+  → parser (sshd/sshd-session/sudo/su + bloqueos UFW)
   → GeoIP + severidad
   → SQLite WAL
   → alert engine
@@ -119,7 +119,8 @@ Decisiones acordadas:
 - Para producción en Windows se recomienda Hyper-V con una VM Ubuntu, por
   soporte, red estable y ciclo de vida; WSL2 tiene NAT y el IP interno cambia.
 - Windows Server Core no soporta la ruta WSL2 descrita; usar Hyper-V.
-- El parser actual solo entiende logs Linux de `sshd`, `sudo` y `su`. No procesa
+- El parser actual solo entiende logs Linux de `sshd` (incluido `sshd-session` de
+  OpenSSH 9.8+), `sudo`, `su` y bloqueos `[UFW BLOCK]` del cortafuegos. No procesa
   Windows Event Log. Integrar Windows como fuente de logs queda fuera de alcance
   hasta implementar un agente/parser específico.
 - Laboratorio: TLS autofirmado. Producción: certificado real o reverse proxy
@@ -142,6 +143,9 @@ Decisiones acordadas:
 | `SENTINEL_DB_PATH` | SQLite | `/app/data/sentinel.db` |
 | `SENTINEL_GEOIP_PATH` | MaxMind | `/app/config/GeoLite2-City.mmdb` |
 | `SENTINEL_WORKERS` | Config histórica | Definido, pero el pipeline actual es secuencial |
+| `SENTINEL_UID` / `SENTINEL_GID` | Usuario del backend | `1000`; solo Compose y `fix-perms` |
+| `SENTINEL_PORTSCAN_THRESHOLD` | Regla `port_scan` | `10` puertos distintos bloqueados/IP/min |
+| `SENTINEL_TZ` | Zona de los timestamps syslog | `America/Guayaquil` |
 | `VITE_API_URL` | Frontend opcional | Vacío = same-origin; no usar para tokens |
 
 Variables retiradas: las antiguas de WebSocket y el token de frontend ya no son
@@ -159,7 +163,11 @@ Completado y verificado:
 - WebSocket con estados `online/reconnecting/offline`, backoff y reconexión manual.
 - Heatmap integrado, orden lunes-domingo y corrección SQL de `strftime`.
 - Health tipado y versión visible.
-- Tests: parser, auth y heatmap; build/lint frontend; smoke 10/10.
+- Tests: alerts, api, parser, storage y watcher (49 al 2026-11-14); build/lint frontend; smoke 10/10.
+- Cuatro reglas: `brute_force`, `invalid_user`, `off_hours_access` y `port_scan` (ADR-015),
+  con el gráfico de tráfico bloqueado por puerto (`/api/stats/port-traffic`).
+- Laboratorio VMware de 3 VMs (P1–P10) ejecutado el 2026-11-13; ver
+  `docs/MANUAL_PRUEBAS_VMWARE.md` y `docs/CHANGELOG.md`.
 - Docker local reconstruido y contenedores healthy.
 - Documentación canónica, harness y prompts de Chat completados en esta fase.
 
@@ -169,19 +177,17 @@ Pendiente o incompleto:
 - Certificados para IP/FQDN remoto y prueba de origins desde otra máquina.
 - Backups/restore y rotación de secretos probados en VM limpia.
 - Retención automática de 90 días no implementada.
-- `StatsPortTraffic` sin endpoint.
 - Bundle frontend puede superar 500 kB.
-- No hay repositorio Git; el changelog es manual.
+- Laboratorio VMware: falta repetir P3, P4 repetición 2, P9 y P2.
 - No hay validación comercial con una PYME.
 
 ---
 
 ## 8. Problemas conocidos que el manual debe tratar
 
-1. **Duplicados heredados:** desde 2026-11-09 los offsets del watcher se
-   persisten en `ingest_offsets` y reiniciar no reingesta. La DB local conserva
-   duplicados anteriores (sin `source_offset`); purgarlos requiere backup y
-   aprobación.
+1. **Posición de lectura:** desde 2026-11-09 los offsets del watcher se
+   persisten en `ingest_offsets` y reiniciar no reingesta. Los duplicados
+   anteriores se purgaron ese día con backup previo.
 2. **Bind local por defecto:** `127.0.0.1` impide acceso desde otra VM. El manual
    debe cambiar a la IP de la VM o `0.0.0.0` con firewall, nunca sin restricción.
 3. **Certificado localhost:** el certificado por defecto solo cubre localhost y

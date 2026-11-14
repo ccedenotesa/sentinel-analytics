@@ -32,7 +32,7 @@ cierre por `Escape` o selección de vista.
 
 ## Desarrollo
 
-Requisitos: Node.js 18+, npm.
+Requisitos: Node.js 22 (la versión del Dockerfile y de CI), npm.
 
 ```bash
 npm ci

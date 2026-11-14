@@ -104,6 +104,40 @@ require_text "docs/MANUAL_DESPLIEGUE_VM.md" "Windows Server"
 require_text "docs/MANUAL_DESPLIEGUE_VM.md" "WSL2"
 require_text "docs/MANUAL_DESPLIEGUE_VM.md" "Hyper-V"
 
+# --- Coherencia con el código (añadido 2026-11-14): versión, rutas y reglas se leen del
+# código, así que una doc que se quede atrás falla aquí en vez de pasar desapercibida.
+APP_VERSION=$(sed -n 's/^[[:space:]]*Version = "\([^"]*\)".*/\1/p' internal/api/server.go | head -1)
+if [[ -z "$APP_VERSION" ]]; then
+  echo "[-] no se pudo leer Version de internal/api/server.go"
+  fail=1
+else
+  require_text "AGENTS.md" "Versión: $APP_VERSION"
+  require_text "docs/ESTADO_PROYECTO.md" "**Versión:** $APP_VERSION"
+  require_text "docs/chat/CONTEXT_PACK.md" "Versión de aplicación: $APP_VERSION"
+fi
+
+while read -r route; do
+  [[ -z "$route" ]] && continue
+  require_text "AGENTS.md" "$route"
+  require_text "docs/TECHNICAL.md" "$route"
+done < <(grep -o '"/api/[a-z/-]*"' internal/api/server.go | tr -d '"' | sort -u)
+
+while read -r rule; do
+  [[ -z "$rule" ]] && continue
+  require_text "AGENTS.md" "$rule"
+  require_text "docs/ESTADO_PROYECTO.md" "$rule"
+  require_text "docs/Manual_Visual_Sentinel_Analytics_EC.md" "$rule"
+done < <(sed -n 's/^[[:space:]]*Name:[[:space:]]*"\([a-z_]*\)".*/\1/p' internal/alerts/rules.go)
+
+# DECISIONES.md conserva el contexto histórico de cada ADR: se excluye de estas búsquedas.
+GREP_ARGS+=(--exclude=DECISIONES.md)
+scan "afirmación obsoleta: no hay Git" "No hay Git"
+scan "afirmación obsoleta: no hay repositorio Git" "No hay repositorio Git"
+scan "afirmación obsoleta: 5 patrones regex" "5 patrones regex"
+scan "afirmación obsoleta: offsets en memoria" "offsets en memoria"
+scan "afirmación obsoleta: StatsPortTraffic sin endpoint" "StatsPortTraffic\` sin endpoint"
+scan "afirmación obsoleta: parser solo sshd/sudo/su" "parser (sshd/sudo/su)"
+
 if [[ "$fail" -ne 0 ]]; then
   echo "=== Doc checks FAILED ==="
   exit 1

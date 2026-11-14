@@ -76,6 +76,17 @@ sshd -t
 systemctl restart ssh
 
 step "UFW: deny entrante, SSH solo desde $LAB_NET, logging de bloqueos"
+# "ufw reset" borra todas las reglas previas. Si administras esta VM por SSH desde una
+# red distinta de LAB_NET (p. ej. la NAT), perderás el acceso: hazlo desde la consola
+# de VMware o desde una IP de LAB_NET.
+if [[ -n "${SSH_CONNECTION:-}" ]]; then
+  ssh_client_ip="${SSH_CONNECTION%% *}"
+  echo "[!] Sesión SSH desde ${ssh_client_ip}. Tras el reset solo se permitirá SSH desde ${LAB_NET}."
+  if [[ "${UFW_RESET_OK:-}" != "1" ]]; then
+    echo "    Si esa IP no está en ${LAB_NET}, perderás la conexión. Repite con UFW_RESET_OK=1 para continuar."
+    exit 1
+  fi
+fi
 ufw --force reset >/dev/null
 ufw default deny incoming
 ufw default allow outgoing
@@ -114,6 +125,8 @@ rsyslogd -N1
 systemctl restart rsyslog
 
 step "Prueba de reenvío"
-logger -p authpriv.info -t "sshd[$$]" "Failed password for invalid user setup-check from 192.0.2.1 port 1 ssh2"
+# Etiqueta propia (no "sshd"): la línea llega a Sentinel por la misma vía, pero el parser
+# no la convierte en un evento SSH, así que no ensucia los conteos de las pruebas.
+logger -p authpriv.info -t "sentinel-setup[$$]" "setup-check: prueba de reenvio desde $(hostname)"
 echo "[+] Línea de prueba enviada. En Sentinel: grep setup-check logs/auth.log"
 echo "[+] pyme-srv listo. Toma un snapshot de VMware: 'pyme-base'."

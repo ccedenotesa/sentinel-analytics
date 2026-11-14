@@ -1,7 +1,7 @@
 # Estado del Proyecto — Sentinel Analytics EC
 
-**Última actualización:** 2026-10-27  
-**Versión:** 2.1.1  
+**Última actualización:** 2026-11-14  
+**Versión:** 2.1.0 (`internal/api/server.go`; el mensaje del commit inicial decía 2.1.1, pero el código y `/api/health` siempre han expuesto 2.1.0)  
 **Alcance de esta fase:** adaptación del diseño Stitch, shell con sidebar, cuarta
 vista Eventos, KPIs exactos, auditoría/exportación y RAT LOPDP imprimible.
 
@@ -28,10 +28,13 @@ reales (Ubuntu 24.04 y Windows Server 2022) y cerrar los pendientes de operació
 
 - Backend Go con pipeline syslog → parser → GeoIP → severidad → SQLite →
   alertas → WebSocket.
-- Parser Linux para `sshd`, `sudo` y `su`, con tests y benchmarks.
+- Parser Linux para `sshd` (incluido `sshd-session` de OpenSSH 9.8+), `sudo`, `su` y
+  bloqueos `[UFW BLOCK]`, con tests y benchmarks.
+- Cuatro reglas de alerta: `brute_force`, `invalid_user`, `off_hours_access` y `port_scan`.
 - SQLite WAL, índices, inserción por lotes y consultas de eventos, top IPs,
   heatmap y conteo reciente.
-- API REST con Bearer; health sin auth; WebSocket con Bearer + Origin allowlist.
+- API REST con Bearer (incluye `/api/stats/port-traffic`); health sin auth; WebSocket
+  con Bearer + Origin allowlist.
 - Frontend React con shell responsive y 4 vistas: dashboard, eventos,
   simulación y LOPDP.
 - Sidebar colapsable con persistencia en `localStorage`; drawer móvil con
@@ -45,7 +48,8 @@ reales (Ubuntu 24.04 y Windows Server 2022) y cerrar los pendientes de operació
 - Estados de WebSocket `online/reconnecting/offline` con backoff y reconexión
   manual.
 - Health tipado con `service` y `version`; footer `v2.1.0`.
-- Tests de parser, auth, health, heatmap, summary, filtros, `X-Total-Count` y export; build y lint de frontend.
+- Tests de alerts, api, parser, storage y watcher (49 en total al 2026-11-14) y de
+  `scripts/lab-report.py`; build y lint de frontend.
 
 ### Seguridad y despliegue
 
@@ -80,7 +84,7 @@ Evidencia local (2026-10-26, `make verify`):
 
 | Sensor | Resultado |
 |---|---|
-| `go test ./cmd/... ./internal/... -count=1` | PASS (api, parser, storage) |
+| `go test ./cmd/... ./internal/... -count=1` | PASS (alerts, api, parser, storage, watcher; 49 tests al 2026-11-14) |
 | `go vet ./...` | PASS |
 | `npm run build` | PASS; warning: bundle 1.37 MB (gzip 454 kB) |
 | `npm run lint` | PASS |

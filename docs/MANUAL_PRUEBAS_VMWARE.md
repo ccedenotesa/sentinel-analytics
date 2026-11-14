@@ -666,11 +666,11 @@ scp -r kali@192.168.100.30:~/lab/lab-output C:\Users\Public\sentinel-evidence\ka
 
 ### 6.4 Volcar al Capítulo III
 
-> El kit `documents/Capitulo_III_Kit_Resultados.md` quedó superado: los resultados van
+> El kit `documents/_obsoletos/Capitulo_III_Kit_Resultados.md` quedó superado: los resultados van
 > al Capítulo IV de la tesis (OneDrive `Proyecto_titulacion/02_capitulos_md/`,
 > Tablas 20 a 22). La tabla siguiente se conserva como guía de qué salida alimenta qué dato.
 
-| Salida | Tabla del kit (`documents/Capitulo_III_Kit_Resultados.md`) |
+| Salida | Tabla del kit (`documents/_obsoletos/Capitulo_III_Kit_Resultados.md`) |
 |---|---|
 | Resumen de `lab-report.py` | 3.2 Detección, 3.3 Latencia, 3.4 Falsos positivos |
 | P9 (conteos y demora) | 3.5 Resiliencia |
@@ -712,4 +712,4 @@ scp -r kali@192.168.100.30:~/lab/lab-output C:\Users\Public\sentinel-evidence\ka
 - [ ] Fase 4: Kali alcanza 20:22 y 10:8443; snapshot.
 - [ ] Fase 5: P1, P2, P9 y P10 una vez; P3–P8 tres repeticiones con reinicio del backend.
 - [ ] Fase 6: `lab-report.py` ejecutado; evidencias copiadas a Windows; capturas tomadas.
-- [ ] Datos volcados en `documents/Capitulo_III_Kit_Resultados.md`.
+- [ ] Datos volcados en el Capítulo IV de la tesis (Tablas 20–22, OneDrive `Proyecto_titulacion/02_capitulos_md/`).

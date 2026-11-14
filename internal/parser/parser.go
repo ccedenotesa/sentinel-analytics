@@ -90,19 +90,11 @@ func parseSSHFailed(line string) *models.SecurityEvent {
 	if m == nil {
 		return nil
 	}
-	ts := parseTimestamp(m[1])
-	port, _ := strconv.Atoi(m[5])
-	_ = port // available for future use
-
-	username := m[3]
-	if strings.HasPrefix(m[2], "invalid user") {
-		// Already captured in m[3]
-	}
-
+	// m[2] = "invalid user " (opcional), m[3] = usuario, m[4] = IP, m[5] = puerto de origen (no se usa).
 	return &models.SecurityEvent{
-		Timestamp: ts,
+		Timestamp: parseTimestamp(m[1]),
 		IPOrigin:  m[4],
-		Username:  username,
+		Username:  m[3],
 		Result:    models.ResultFail,
 		EventType: models.EventTypeSSH,
 		Severity:  models.SeverityMedium, // elevated later by enrichment if brute-force

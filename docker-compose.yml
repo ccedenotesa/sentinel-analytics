@@ -79,5 +79,3 @@ networks:
   sentinel-network:
     driver: bridge
 
-volumes:
-  sentinel-data:

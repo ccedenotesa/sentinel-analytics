@@ -24,6 +24,11 @@ Formato basado en Keep a Changelog, sin promesa estricta de semver.
   - la fase 6.2 une todos los `backend.log` y los pasa con `--alerts`.
 - **`lab/pyme-srv/setup.sh`:** el `ufw reset` se detiene si la sesión SSH podría quedarse sin acceso (continuar con `UFW_RESET_OK=1`). La línea `setup-check` lleva una etiqueta propia para no crear un evento SSH falso.
 
+- **`scripts/smoke.sh` en la VM probaba `https://localhost:8443`**, pero nginx solo escucha en `SENTINEL_BIND_IP` (192.168.100.10). La prueba 1 abortaba sin mensaje, que es lo que le pasó a `collect-evidence.sh --smoke` el 2026-11-14.
+  - En el servidor, la URL por defecto ahora se arma con `SENTINEL_BIND_IP` y `SENTINEL_HTTPS_PORT` del `.env`.
+  - Si no hay conexión, el script lo dice explícitamente.
+  - La prueba 5 (backend `:8080` no publicado) se ejecuta siempre en el servidor, en localhost y en la IP de publicación.
+
 ### Añadido
 - `scripts/kpi/`: scripts de la campaña de KPIs del 2026-11-09, que antes solo estaban en OneDrive, con README.
 - `scripts/check-docs.sh` compara la documentación con el código: versión, rutas de la API, reglas de alerta y frases obsoletas.

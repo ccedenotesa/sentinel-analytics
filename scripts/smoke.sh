@@ -8,21 +8,33 @@ ENV_FILE="${ROOT_DIR}/.env"
 PASS_FILE="${ROOT_DIR}/config/.admin_pass"
 
 # Uso remoto (otra VM, sin secretos copiados): exporta SMOKE_ADMIN_PASS y
-# SMOKE_BASE_URL. Sin .env, la prueba 10 (token en el bundle) se omite: solo
-# puede comprobarse en el servidor que conoce el token.
+# SMOKE_BASE_URL. Sin .env, las pruebas 5 (backend no publicado) y 10 (token en
+# el bundle) se omiten: solo pueden comprobarse en el servidor.
+# En el servidor, la URL por defecto se arma con SENTINEL_BIND_IP y
+# SENTINEL_HTTPS_PORT del .env (localhost si el bind es 127.0.0.1 o 0.0.0.0).
 if [[ -z "${SMOKE_ADMIN_PASS:-}" && ! -f "$PASS_FILE" ]]; then
     echo "[-] Falta config/.admin_pass. Ejecuta 'make secrets' o exporta SMOKE_ADMIN_PASS."
     exit 1
 fi
 
 API_TOKEN=""
+BIND_IP=""
+HTTPS_PORT=""
 if [[ -f "$ENV_FILE" ]]; then
     API_TOKEN=$(grep -E '^SENTINEL_API_TOKEN=' "$ENV_FILE" | cut -d '=' -f2- || true)
+    BIND_IP=$(grep -E '^SENTINEL_BIND_IP=' "$ENV_FILE" | cut -d '=' -f2- || true)
+    HTTPS_PORT=$(grep -E '^SENTINEL_HTTPS_PORT=' "$ENV_FILE" | cut -d '=' -f2- || true)
 fi
+# En el servidor, la URL por defecto sale del .env: si nginx está publicado en una IP
+# concreta (p. ej. 192.168.100.10), localhost no responde.
+case "$BIND_IP" in
+    ""|127.0.0.1|0.0.0.0) DEFAULT_HOST="localhost" ;;
+    *) DEFAULT_HOST="$BIND_IP" ;;
+esac
 ADMIN_USER="${SMOKE_ADMIN_USER:-soc-local}"
 ADMIN_PASS="${SMOKE_ADMIN_PASS:-$(cat "$PASS_FILE" 2>/dev/null || true)}"
 SKIPPED=0
-BASE_URL="${SMOKE_BASE_URL:-https://localhost:8443}"
+BASE_URL="${SMOKE_BASE_URL:-https://${DEFAULT_HOST}:${HTTPS_PORT:-8443}}"
 BASE_URL="${BASE_URL%/}"
 ORIGIN="${SMOKE_ORIGIN:-$BASE_URL}"
 
@@ -44,6 +56,11 @@ done
 if [[ "$WAITED" == "1" ]]; then
     echo "[i] rate limit activo de una corrida anterior; esperando 45 s..."
     sleep 45
+fi
+if [[ "$CODE" == "000" ]]; then
+    echo "[-] No hay conexión con ${BASE_URL}. Revisa que los contenedores estén arriba y que la"
+    echo "    URL coincida con SENTINEL_BIND_IP/SENTINEL_HTTPS_PORT, o defínela con SMOKE_BASE_URL."
+    exit 1
 fi
 
 # 1. https://<host>:8443/ sin credenciales -> 401
@@ -82,13 +99,17 @@ if [[ "$CODE" != "200" ]]; then
 fi
 echo "OK"
 
-# 5. En local, http://localhost:8080/api/health no debe estar expuesto.
-if [[ "$BASE_URL" == "https://localhost:8443" || "$BASE_URL" == "https://127.0.0.1:8443" ]]; then
-    echo -n "[5/10] http://localhost:8080/api/health rechazado desde host... "
-    if curl -s --connect-timeout 2 http://localhost:8080/api/health >/dev/null 2>&1; then
-        echo "FAIL (puerto 8080 está expuesto al host)"
-        exit 1
-    fi
+# 5. En el servidor (hay .env), el backend :8080 no debe estar publicado ni en localhost
+#    ni en la IP de publicación.
+if [[ -f "$ENV_FILE" ]]; then
+    echo -n "[5/10] backend :8080 no publicado (localhost${BIND_IP:+ y $BIND_IP})... "
+    for h in localhost ${BIND_IP:+$BIND_IP}; do
+        [[ "$h" == "0.0.0.0" ]] && continue
+        if curl -s --connect-timeout 2 "http://${h}:8080/api/health" >/dev/null 2>&1; then
+            echo "FAIL (puerto 8080 expuesto en ${h})"
+            exit 1
+        fi
+    done
     echo "OK"
 else
     echo "[5/10] SKIP: comprobación de backend local no aplica a ${BASE_URL}"

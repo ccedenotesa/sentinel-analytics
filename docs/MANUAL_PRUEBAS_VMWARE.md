@@ -429,7 +429,7 @@ date -Is | tee ~/inicio-campana.txt
 
 ```bash
 cd ~/lab
-read -rsp 'Contraseña de analista: ' LAB_PASS; echo; export LAB_PASS
+read -rs 'LAB_PASS?Contraseña de analista: '; echo; export LAB_PASS   # zsh (shell de Kali)
 ```
 
 ### 5.2 Rutina de cada repetición
@@ -483,7 +483,7 @@ bash scripts/collect-evidence.sh P1 --smoke
 #### P2 — Acceso remoto (una vez) 💀 KALI
 
 ```bash
-read -rsp 'Contraseña Basic Auth soc-local: ' SMOKE_ADMIN_PASS; echo; export SMOKE_ADMIN_PASS
+read -rs 'SMOKE_ADMIN_PASS?Contraseña Basic Auth soc-local: '; echo; export SMOKE_ADMIN_PASS   # zsh (shell de Kali)
 SMOKE_BASE_URL=https://sentinel.lab.local:8443 SMOKE_ORIGIN=https://sentinel.lab.local:8443 \
   bash ~/lab/smoke.sh
 unset SMOKE_ADMIN_PASS

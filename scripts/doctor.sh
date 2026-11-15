@@ -258,8 +258,12 @@ else
 fi
 
 if command -v ufw >/dev/null 2>&1; then
+  # "ufw status" exige root: sin sudo falla y antes se informaba "no activo" aunque lo
+  # estuviera. Sin root se lee ENABLED de /etc/ufw/ufw.conf, que es legible por todos.
   if ufw status 2>/dev/null | grep -q "Status: active"; then
     ok "ufw activo"
+  elif grep -qs '^ENABLED=yes' /etc/ufw/ufw.conf; then
+    ok "ufw activo (según /etc/ufw/ufw.conf; ejecuta 'sudo ufw status verbose' para ver las reglas)"
   else
     warn "ufw no está activo"
   fi

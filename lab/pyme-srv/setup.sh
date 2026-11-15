@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepara la VM pyme-srv (Ubuntu 24.04) del laboratorio VMware:
+# Prepara la VM pyme-srv (Ubuntu 24.04 LTS o posterior; validado en 26.04.1 LTS) del laboratorio VMware:
 #   - zona horaria America/Guayaquil y NTP
 #   - OpenSSH con autenticación por contraseña (necesaria para Hydra en laboratorio)
 #   - usuario legítimo de prueba (LAB_USER) con sudo

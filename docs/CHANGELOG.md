@@ -31,6 +31,8 @@ Formato basado en Keep a Changelog, sin promesa estricta de semver.
 
 - **`scripts/doctor.sh` informaba "ufw no está activo" aunque lo estuviera.** `ufw status` exige root y el diagnóstico corre sin `sudo`. Ahora, sin root, lee `ENABLED` de `/etc/ufw/ufw.conf`. Ese aviso falso aparecía en las evidencias del 13 y 14 de noviembre.
 
+- **Versión de Ubuntu de `pyme-srv`.** `setup.sh` y `docs/MANUAL_PRUEBAS_VMWARE.md` decían Ubuntu 24.04, pero la VM del laboratorio ejecuta **Ubuntu 26.04.1 LTS** (OpenSSH 10.2), según `lsb_release -a` del 2026-11-14. El script se validó en esa versión. El manual añade los recursos medidos de las tres VMs.
+
 ### Añadido
 - `scripts/kpi/`: scripts de la campaña de KPIs del 2026-11-09, que antes solo estaban en OneDrive, con README.
 - `scripts/check-docs.sh` compara la documentación con el código: versión, rutas de la API, reglas de alerta y frases obsoletas.

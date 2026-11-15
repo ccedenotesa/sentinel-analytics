@@ -24,8 +24,14 @@ verse antes de continuar.
 | VM | SO | IP (VMnet2) | Usuario del SO | vCPU | RAM | Disco |
 |---|---|---|---|---|---|---|
 | `sentinel` | Ubuntu Server 24.04 LTS | 192.168.100.10 | `soc` | 2 | 4 GB | 30 GB |
-| `pyme-srv` | Ubuntu Server 24.04 LTS | 192.168.100.20 | `pyme` (+ `analista` para pruebas) | 1 | 2 GB | 20 GB |
+| `pyme-srv` | Ubuntu Server 24.04 LTS o posterior | 192.168.100.20 | `pyme` (+ `analista` para pruebas) | 1 | 2 GB | 20 GB |
 | `kali` | Kali Linux (imagen VMware) | 192.168.100.30 | `kali` | 2 | 4 GB | 40 GB |
+
+La tabla es el dimensionamiento previsto. En la campaña del 13 y 14 de noviembre
+de 2026 se midió (`lsb_release -a`, `nproc`, `free -h`, `df -h /`): `sentinel`
+con Ubuntu 24.04.5 LTS, 2 CPU, 3,8 GiB y 18 GB; `pyme-srv` con **Ubuntu 26.04.1
+LTS** (OpenSSH 10.2), 2 CPU, 3,3 GiB y 20 GB; `kali` con 4 CPU, 3,8 GiB y 79 GB.
+Para aplicar el benchmark CIS a `pyme-srv`, usa el de su versión de Ubuntu.
 
 ```text
              VMnet2  host-only  192.168.100.0/24  (sin DHCP)

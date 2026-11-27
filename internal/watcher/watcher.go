@@ -24,11 +24,18 @@ type Position struct {
 // LineHandler is called for each new complete line detected in a watched file.
 type LineHandler func(line string, sourcePath string, pos Position)
 
-// Watcher monitors a directory for new/modified log files and tails them.
+// LogFileName is the only file the watcher reads inside its directory: the
+// one syslog-ng writes (config/syslog-ng.conf). Any other file there, such as
+// a rotated auth.log.1, is ignored; offsets are keyed by path, so reading a
+// renamed copy would re-ingest lines that were already stored.
+const LogFileName = "auth.log"
+
+// Watcher monitors a directory and tails LogFileName inside it.
 // Read positions survive restarts when the caller seeds them with
 // SetOffsets (the storage layer persists them together with the events).
 type Watcher struct {
 	dir     string
+	path    string // filepath.Join(dir, LogFileName)
 	handler LineHandler
 	offsets map[string]models.FileOffset
 	mu      sync.Mutex
@@ -39,6 +46,7 @@ type Watcher struct {
 func New(dir string, handler LineHandler) *Watcher {
 	return &Watcher{
 		dir:     dir,
+		path:    filepath.Join(dir, LogFileName),
 		handler: handler,
 		offsets: make(map[string]models.FileOffset),
 		done:    make(chan struct{}),
@@ -63,22 +71,14 @@ func (w *Watcher) Start() error {
 	}
 	defer fsw.Close()
 
-	// Process existing files on startup (from the persisted offset, if any)
-	entries, err := os.ReadDir(w.dir)
-	if err != nil {
-		log.Printf("[watcher] warning: cannot read dir %s: %v", w.dir, err)
-	} else {
-		for _, e := range entries {
-			if !e.IsDir() {
-				w.tailFile(filepath.Join(w.dir, e.Name()))
-			}
-		}
-	}
-
+	// Watch before the first read so lines written in between raise an event.
 	if err := fsw.Add(w.dir); err != nil {
 		return err
 	}
-	log.Printf("[watcher] monitoring %s", w.dir)
+	log.Printf("[watcher] monitoring %s", w.path)
+
+	// Process the existing file on startup (from the persisted offset, if any)
+	w.scanExisting()
 
 	for {
 		select {
@@ -86,8 +86,9 @@ func (w *Watcher) Start() error {
 			if !ok {
 				return nil
 			}
-			if event.Has(fsnotify.Write) || event.Has(fsnotify.Create) {
-				w.tailFile(event.Name)
+			if w.isTarget(event.Name) &&
+				(event.Has(fsnotify.Write) || event.Has(fsnotify.Create)) {
+				w.tailFile(w.path)
 			}
 		case err, ok := <-fsw.Errors:
 			if !ok {
@@ -103,6 +104,23 @@ func (w *Watcher) Start() error {
 // Stop signals the watcher to shut down gracefully.
 func (w *Watcher) Stop() {
 	close(w.done)
+}
+
+// isTarget reports whether name is the watched log file.
+func (w *Watcher) isTarget(name string) bool {
+	return filepath.Clean(name) == filepath.Clean(w.path)
+}
+
+// scanExisting reads the watched file if it already exists. Other files in
+// the directory are not touched.
+func (w *Watcher) scanExisting() {
+	if _, err := os.Stat(w.path); err != nil {
+		if !os.IsNotExist(err) {
+			log.Printf("[watcher] warning: cannot stat %s: %v", w.path, err)
+		}
+		return
+	}
+	w.tailFile(w.path)
 }
 
 // tailFile reads new complete lines from the file starting at the last known

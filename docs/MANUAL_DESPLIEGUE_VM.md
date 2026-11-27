@@ -72,6 +72,7 @@ necesario dejarlo en `.env`, pero puedes conservarlo como documentación.
 6. El puerto 514 no tiene autenticación.
 7. Producción usa TLS real, VPN/MFA y backups cifrados.
 8. Los offsets del watcher se persisten: reiniciar no reingesta `logs/auth.log`.
+9. El watcher solo lee `logs/auth.log`; otros archivos de `logs/` (p. ej. `auth.log.1`) se ignoran.
 
 ---
 
@@ -440,7 +441,22 @@ desde entonces reingesta `logs/auth.log` una última vez al primer arranque; la 
 de desarrollo ya se purgó el 2026-11-09.
 
 - Haz backup antes de actualizar.
-- Rotar `logs/auth.log` es seguro: un inodo nuevo se lee desde el inicio.
+- Rotar `logs/auth.log` no duplica eventos: el watcher solo lee `auth.log`
+  (ignora `auth.log.1` y cualquier otro archivo de `logs/`) y un inodo nuevo de
+  `auth.log` se lee desde el inicio.
+- syslog-ng sigue escribiendo en el archivo renombrado hasta que lo reabre. Tras
+  rotar, reinicia el receptor; lo que llegue a `auth.log.1` antes del reinicio
+  no se ingiere:
+
+  ```bash
+  mv logs/auth.log logs/auth.log.1
+  docker compose restart rsyslog
+  ```
+
+  Para no perder líneas, detén `rsyslog` antes del `mv` y arráncalo después
+  (mientras está detenido, los envíos UDP se pierden). Antes de 2026-11-26 el
+  watcher leía todos los archivos de `logs/` y esta rotación duplicaba lo ya
+  ingerido.
 - No borres la DB ni filas sin aprobación.
 
 Posición de lectura actual:
@@ -908,7 +924,8 @@ El parser necesita el prefijo `sshd[<pid>]:`.
 
 ### Duplicados tras reiniciar
 
-- No es esperado desde 2026-11-09 (offsets persistidos). Revisa
+- No es esperado desde 2026-11-09 (offsets persistidos) ni, desde 2026-11-26,
+  al rotar `auth.log` dentro de `logs/`. Revisa
   `SELECT * FROM ingest_offsets;` y los logs `[watcher]` del backend.
 - Si son filas antiguas (`source_offset IS NULL`), son heredadas: haz backup y
   decide si purgas con aprobación.

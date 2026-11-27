@@ -52,7 +52,7 @@ sentinel-analytics/
 ├── internal/enrichment/          → GeoIP y severidad
 ├── internal/alerts/              → reglas y engine WebSocket
 ├── internal/storage/             → SQLite, queries y tests
-├── internal/watcher/             → fsnotify y offsets persistidos en SQLite
+├── internal/watcher/             → fsnotify sobre auth.log y offsets persistidos en SQLite
 ├── internal/api/                 → rutas, auth, handlers, health
 ├── scripts/                      → secretos, smoke, verify, doctor, contexto
 ├── config/                       → syslog-ng, htpasswd, certs, GeoLite2
@@ -196,6 +196,10 @@ El backend no aplica CORS. El acceso de navegador es a través de nginx same-ori
 - Watcher con offsets persistidos (`ingest_offsets`, por inodo) desde 2026-11-09:
   reiniciar ya no reingesta. Las filas heredadas sin `source_offset` se purgaron
   el 2026-11-09 (backup en `data/backups/*.20261109-pre-purge`).
+- Watcher limitado a `auth.log` (`watcher.LogFileName`) desde 2026-11-26: un
+  `auth.log.1` u otro archivo de `logs/` se ignora, así que rotar con `mv` dentro
+  de la carpeta ya no duplica eventos. syslog-ng sigue escribiendo en el archivo
+  renombrado hasta reiniciar `rsyslog`; esas líneas no se ingieren.
 - `SENTINEL_ALERT_COOLDOWN_S` se lee pero no se aplica: cada regla tiene su
   cooldown fijo en `internal/alerts/rules.go` (5/15/5 min).
 - Parser solo Linux (`sshd` y `sshd-session` de OpenSSH 9.8+, `sudo`, `su` y bloqueos

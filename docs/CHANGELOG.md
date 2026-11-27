@@ -10,6 +10,10 @@ Formato basado en Keep a Changelog, sin promesa estricta de semver.
 
 ## [Unreleased] — 2026-11-26
 
+### Corregido
+- **El watcher reingestaba los logs rotados.** `internal/watcher/watcher.go` leía todos los archivos de `SENTINEL_LOG_DIR`, al arrancar y en cada evento de fsnotify, y los offsets se guardan por ruta. Con `mv logs/auth.log logs/auth.log.1` (como hace logrotate por defecto) el archivo rotado se leía desde el inicio: en una instancia limpia de v2.1.0, con 3 líneas ya ingeridas y 1 nueva, la base subió 4 eventos (3 duplicados). Ahora el watcher solo lee `auth.log` (`watcher.LogFileName`, el archivo de `config/syslog-ng.conf`) y no hay variable nueva. syslog-ng sigue escribiendo en el archivo renombrado hasta que se reinicia `rsyslog`; esas líneas no se ingieren (documentado en el manual).
+- Pruebas nuevas en `internal/watcher/start_test.go`: `auth.log.1` y otros archivos se ignoran al arrancar y en los eventos; la rotación por cambio de inodo, en caliente y tras reiniciar con el offset guardado, relee `auth.log` desde el inicio sin duplicar. Con el watcher anterior, las tres fallan con los mismos 3 duplicados.
+
 ### Añadido
 - `scripts/kpi_v2/`: campaña de KPIs sobre la versión 2.1.0. Incluye `driver_v2.py` (130 episodios con `port_scan`, ruido de UFW y accesos nocturnos declarados, en formato `sshd-session`), `analyze_v2.py` (dos réplicas, IC de Clopper-Pearson y controles) y `campana_v2.sh` (también `docker stats` de los tres contenedores bajo carga). Lleva README. Antes solo estaban en OneDrive.
 - `lab/kali/legit_real.sh`: P3 con actividad legítima real (72 sesiones SSH) para medir falsos positivos. `FIN_SEGURO` ajusta la hora de corte.

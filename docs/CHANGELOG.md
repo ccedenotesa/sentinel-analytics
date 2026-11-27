@@ -8,6 +8,30 @@ Formato basado en Keep a Changelog, sin promesa estricta de semver.
 
 ---
 
+## [Unreleased] — 2026-11-26
+
+### Añadido
+- `scripts/kpi_v2/`: campaña de KPIs sobre la versión 2.1.0. Incluye `driver_v2.py` (130 episodios con `port_scan`, ruido de UFW y accesos nocturnos declarados, en formato `sshd-session`), `analyze_v2.py` (dos réplicas, IC de Clopper-Pearson y controles) y `campana_v2.sh` (también `docker stats` de los tres contenedores bajo carga). Lleva README. Antes solo estaban en OneDrive.
+- `lab/kali/legit_real.sh`: P3 con actividad legítima real (72 sesiones SSH) para medir falsos positivos. `FIN_SEGURO` ajusta la hora de corte.
+- `docs/MANUAL_DESPLIEGUE_VM.md`: troubleshooting del fallo de DNS al construir las imágenes.
+
+### Cambiado
+- `scripts/kpi/ws_client.py` y `load.py` toman la raíz del repositorio desde su ubicación (o `SENTINEL_ROOT`), no desde una ruta personal.
+- `docs/MANUAL_PRUEBAS_VMWARE.md` (P3), `docs/ESTADO_PROYECTO.md` y `AGENTS.md` reflejan la campaña repetida.
+
+### Medición (sobre la etiqueta `v2.1.0`, commit `c13c056`)
+- **Entorno A, 2026-11-24:**
+  - 100/100 detectados, incluido `port_scan` 20/20; 0/150 falsos positivos;
+  - 10/10 accesos nocturnos legítimos alertados por diseño;
+  - latencia hasta el cliente WebSocket con mediana de 0,97 ms y p95 de 1,41 ms;
+  - 61.720 de 61.720 eventos almacenados.
+  Bajo carga de 100 eventos/s:
+  - motor: como máximo 0,75 % de CPU (4 vCPU) y 38,8 MB;
+  - servicio completo: como máximo 1,25 % y 71,3 MiB;
+  - la memoria del motor crece 2,51 MB/min y no se estabiliza en 10 min;
+  - las alertas repetidas por IP llegan cada 300–304 s, igual que el cooldown.
+- **VMware, 2026-11-26:** P4–P8 15/15, con bitácora de todas las ejecuciones (ninguna fallida). En P8, la alerta llega 2 s o menos después del primer bloqueo de UFW. P3: 72 sesiones legítimas reales y 0 alertas, con `SENTINEL_OFFHOURS_END=20` temporal, restaurado al terminar. `make doctor` sin fallos y smoke 10/10.
+
 ## [Unreleased] — 2026-11-14
 
 ### Corregido (medición del laboratorio)

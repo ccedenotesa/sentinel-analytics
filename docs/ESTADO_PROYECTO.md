@@ -1,6 +1,6 @@
 # Estado del Proyecto — Sentinel Analytics EC
 
-**Última actualización:** 2026-11-14  
+**Última actualización:** 2026-11-26  
 **Versión:** 2.1.0 (`internal/api/server.go`; el mensaje del commit inicial decía 2.1.1, pero el código y `/api/health` siempre han expuesto 2.1.0)  
 **Alcance de esta fase:** adaptación del diseño Stitch, shell con sidebar, cuarta
 vista Eventos, KPIs exactos, auditoría/exportación y RAT LOPDP imprimible.
@@ -108,9 +108,14 @@ sensores otra vez.
   evidencias con `scripts/collect-evidence.sh` y medición con `scripts/lab-report.py`.
   Probado en local con tráfico simulado (P4/P8: detección 2/2, latencia ~0,6 s).
   Campaña en VMware ejecutada el 2026-11-13 con Hydra y nmap reales, tras corregir
-  el parser para OpenSSH 9.8+ (`sshd-session`): P5–P8 detectados 3/3 sin falsos
-  positivos. **Pendiente repetir P3** (se ejecutó de madrugada y sin registro de
-  alertas) **y P4 repetición 2** (suprimida por el cooldown; ver CHANGELOG).
+  el parser para OpenSSH 9.8+ (`sshd-session`). **Repetida sobre la etiqueta
+  `v2.1.0`** (ver CHANGELOG):
+  - entorno A, 2026-11-24 (`scripts/kpi_v2/`): 100/100 detectados, 0/150 falsos
+    positivos, latencia p95 de 1,41 ms; servicio completo bajo carga, como máximo
+    1,25 % de CPU y 71,3 MiB;
+  - VMware, 2026-11-26: P4–P8 15/15 con bitácora, sin ejecuciones fallidas, y P3
+    con 72 sesiones legítimas reales (`lab/kali/legit_real.sh`) y 0 alertas.
+  Queda abierto: la memoria del motor crece bajo carga (2,51 MB/min en 10 min).
 
 - Validación visual de la nueva UI en navegadores/dispositivos reales (no hay
   sensor automatizado de layout).
@@ -186,8 +191,8 @@ sensores otra vez.
 
 ## 7. Próximos pasos
 
-1. Repetir P3 (en horario laboral) y P4 repetición 2 en el laboratorio VMware según
-   `docs/MANUAL_PRUEBAS_VMWARE.md`; volcar resultados en el kit del Capítulo III.
+1. Prueba de carga de varias horas para saber si la memoria del motor se estabiliza,
+   y medición de la latencia de visualización en el navegador (grabación con reloj).
 2. Ejecutar `make doctor` en la VM Ubuntu limpia.
 3. Validar acceso desde otra VM: DNS/hosts, TLS, origin y smoke remoto.
 4. Probar backup, restore, purga y rotación de secretos.

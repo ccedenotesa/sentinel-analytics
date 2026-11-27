@@ -4,7 +4,8 @@ desde 50 IP de ataque, 20% accesos aceptados, 10% sudo) a una tasa constante.
 Uso: load.py <eventos_por_segundo> <segundos>"""
 import datetime, os, random, sys, time
 
-AUTH_LOG = os.path.expanduser("~/Cibersecurity_Degree_Program/sentinel-analytics/logs/auth.log")
+ROOT = os.environ.get("SENTINEL_ROOT", os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+AUTH_LOG = os.path.join(ROOT, "logs", "auth.log")
 rate, dur = float(sys.argv[1]), float(sys.argv[2])
 random.seed(7)
 ATTACK = [f"203.0.113.{i}" for i in range(100, 150)]

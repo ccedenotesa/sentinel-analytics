@@ -60,6 +60,7 @@ Para enviar logs reales, apunta el syslog del servidor a `127.0.0.1:514`
 - [`docs/ESTADO_PROYECTO.md`](docs/ESTADO_PROYECTO.md) — estado actual y pendientes.
 - [`docs/MANUAL_DESPLIEGUE_VM.md`](docs/MANUAL_DESPLIEGUE_VM.md) — despliegue en Ubuntu y Windows Server.
 - [`docs/MANUAL_PRUEBAS_VMWARE.md`](docs/MANUAL_PRUEBAS_VMWARE.md) — laboratorio de 3 VMs en VMware y casos de prueba P1–P10.
+- [`scripts/kpi_v2/README.md`](scripts/kpi_v2/README.md) — campaña de KPIs sobre la versión 2.1.0 y P3 con actividad legítima real.
 - [`docs/CHANGELOG.md`](docs/CHANGELOG.md) y [`docs/DECISIONES.md`](docs/DECISIONES.md).
 
 ## Datos personales

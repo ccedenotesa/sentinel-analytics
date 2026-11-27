@@ -1,6 +1,6 @@
 # Campaña de medición de KPIs (entorno A, WSL2 + Docker)
 
-Scripts de la campaña del 2026-11-09 que alimenta las Tablas 16 a 19 del Capítulo IV de la tesis. Se copiaron el 2026-11-14 desde `Proyecto_titulacion/01_materiales/evidencia_kpi_2026-11-09/scripts/` (OneDrive) para que la medición se pueda reproducir desde el repositorio. El único cambio es la variable `K` de los `.sh`, que apuntaba a una carpeta temporal y ahora apunta a esta carpeta.
+Scripts de la campaña del 2026-11-09 que alimenta las Tablas 16 a 19 del Capítulo IV de la tesis. Se copiaron el 2026-11-14 desde `Proyecto_titulacion/01_materiales/evidencia_kpi_2026-11-09/scripts/` (OneDrive) para que la medición se pueda reproducir desde el repositorio. El único cambio es la variable `K` de los `.sh`, que apuntaba a una carpeta temporal y ahora apunta a esta carpeta. Desde el 2026-11-26, `ws_client.py` y `load.py` toman la raíz del repositorio desde su propia ubicación (o desde `SENTINEL_ROOT`) en lugar de `~/Cibersecurity_Degree_Program/sentinel-analytics`; `scripts/kpi_v2/` los reutiliza. La campaña vigente es la de `scripts/kpi_v2/`.
 
 | Script | Qué hace |
 |---|---|

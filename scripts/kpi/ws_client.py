@@ -5,7 +5,7 @@ alerta con su instante de recepción. Uso: ws_client.py <salida.jsonl> <segundos
 import base64, json, os, socket, ssl, struct, sys, time
 
 HOST, PORT, PATH = "localhost", 8443, "/api/alerts/ws"
-ROOT = os.path.expanduser("~/Cibersecurity_Degree_Program/sentinel-analytics")
+ROOT = os.environ.get("SENTINEL_ROOT", os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 USER = os.environ.get("SMOKE_ADMIN_USER", "soc-local")
 PASS = open(os.path.join(ROOT, "config/.admin_pass")).read().strip()  # no se imprime
 

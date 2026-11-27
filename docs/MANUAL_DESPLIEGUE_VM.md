@@ -845,6 +845,15 @@ Guarda la salida con fecha y versión. No pegues secretos.
 
 ## C2. Troubleshooting
 
+### `make up` falla en `apt-get update` ("Temporary failure resolving")
+
+- La construcción de la imagen no resuelve DNS, aunque el host y los contenedores
+  sí lo hagan (visto en WSL2 el 2026-11-24).
+- Construye las imágenes con la red del host y levanta sin reconstruir:
+  `docker build --network host -t sentinel-analytics-sentinel-backend .`,
+  `docker build --network host -t sentinel-analytics-sentinel-frontend ./frontend`,
+  `bash scripts/fix-perms.sh` y `docker compose up -d`.
+
 ### La UI devuelve 401
 
 - Basic Auth incorrecto o `.htpasswd` no montado.

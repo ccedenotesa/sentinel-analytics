@@ -508,6 +508,14 @@ bash kali/run-case.sh P3 1      # luego 2 y 3, reiniciando el backend antes de c
 
 **Esperado:** evento `ssh` / Éxito / `low` desde 192.168.100.30. **Ninguna alerta.**
 
+**Medición de falsos positivos con actividad legítima real.** Tres repeticiones no
+alcanzan para la meta de < 5 %: con 0 alertas hacen falta **72 sesiones** para que
+el IC 95 % quede bajo el 5 %. Para eso está `kali/legit_real.sh` (72 sesiones SSH
+con comandos habituales, 20 % con un error de clave previo, de 30 a 90 s entre
+sesiones; dura de 70 a 90 min). Hazlo en un bloque **sin ningún ataque**, dentro de
+la jornada configurada, y cuenta las alertas antes de recrear el contenedor. El
+procedimiento completo está en `scripts/kpi_v2/README.md`.
+
 #### P4 — Fuerza bruta con Hydra (×3) 💀 KALI
 
 ```bash

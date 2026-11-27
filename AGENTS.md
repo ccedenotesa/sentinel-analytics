@@ -201,8 +201,9 @@ El backend no aplica CORS. El acceso de navegador es a través de nginx same-ori
 - Parser solo Linux (`sshd` y `sshd-session` de OpenSSH 9.8+, `sudo`, `su` y bloqueos
   `[UFW BLOCK]`); Windows Event Log no soportado. Las reglas SSH solo aceptan origen IPv4.
 - Laboratorio VMware (3 VMs, casos P1–P10): `docs/MANUAL_PRUEBAS_VMWARE.md`,
-  `lab/`, `scripts/collect-evidence.sh` y `scripts/lab-report.py`. Campaña ejecutada
-  el 2026-11-13; pendiente repetir P3 y P4 repetición 2 (ver `docs/CHANGELOG.md`).
+  `lab/`, `scripts/collect-evidence.sh` y `scripts/lab-report.py`. Campaña repetida
+  sobre la etiqueta `v2.1.0`: entorno A el 2026-11-24 (`scripts/kpi_v2/`) y P3 a P8 en
+  VMware el 2026-11-26 (P3 con `lab/kali/legit_real.sh`). Ver `docs/CHANGELOG.md`.
 - Bind y certificado por defecto son localhost; para VM hay que cambiarlos.
 - Sin validación comercial con una PYME.
 

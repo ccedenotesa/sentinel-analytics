@@ -221,8 +221,8 @@ docker compose version
 
 ### 2.2 Descargar el proyecto desde Git
 
-El proyecto se descarga del repositorio privado `ccedenotesa/sentinel-analytics`
-(rama `main`). El repositorio solo contiene lo necesario para construir y ejecutar los
+El proyecto se descarga del repositorio público `ccedenotesa/sentinel-analytics`
+(rama `main`; la versión medida en la tesis es la etiqueta `v2.1.0`). El repositorio solo contiene lo necesario para construir y ejecutar los
 contenedores. Lo que no está en Git **se genera en la VM**:
 
 | En Git (se descarga) | Se genera en la VM (nunca se sube) |
@@ -234,7 +234,19 @@ contenedores. Lo que no está en Git **se genera en la VM**:
 | `scripts/` (secretos, doctor, smoke, evidencias) | `evidence/`, `lab-cases.csv` → pruebas |
 | `lab/` (pyme-srv y Kali), `docs/` | `config/GeoLite2-City.mmdb` (opcional, MaxMind) |
 
-**a) Llave de solo lectura para el repositorio privado.** Genera una llave en
+**a) Clonar por HTTPS** en 🛡️ **SENTINEL** (repositorio público, sin llave):
+
+```bash
+sudo mkdir -p /opt/sentinel-analytics && sudo chown "$USER":"$USER" /opt/sentinel-analytics
+git clone https://github.com/ccedenotesa/sentinel-analytics.git /opt/sentinel-analytics
+cd /opt/sentinel-analytics
+git log --oneline -3
+```
+
+Si vas a usar la versión exacta de la tesis, ejecuta además `git checkout v2.1.0`.
+Los pasos b) y c) solo hacen falta si el repositorio vuelve a ser privado.
+
+**b) Llave de solo lectura (solo si el repositorio es privado).** Genera una llave en
 `sentinel`:
 
 ```bash
@@ -251,7 +263,7 @@ Registra la llave en GitHub, desde el navegador del 🖥️ **ANFITRIÓN**, con 
 4. **No** marques "Allow write access": la VM solo necesita leer.
 5. Pulsa **Add key**.
 
-**b) Clonar** en 🛡️ **SENTINEL**:
+**c) Clonar por SSH con la llave** en 🛡️ **SENTINEL**:
 
 ```bash
 ssh -T git@github.com            # responde "Hi ccedenotesa/sentinel-analytics! ..." (acepta la huella con yes)

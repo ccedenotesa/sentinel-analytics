@@ -49,10 +49,7 @@ step "Compose configuration"
 cd "$ROOT_DIR"
 COMPOSE_API_VERSION="${COMPOSE_API_VERSION:-1.51}" docker compose config -q
 
-step "Documentation consistency"
-bash scripts/check-docs.sh
-
-step "Secret and bundle checks"
+step "Secret checks"
 bash scripts/check-secrets.sh
 
 echo

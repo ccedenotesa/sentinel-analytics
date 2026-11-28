@@ -45,7 +45,7 @@ Para enviar logs reales, apunta el syslog del servidor a `127.0.0.1:514`
 | `make up` / `make down` | Levanta / detiene el stack |
 | `make logs` | Logs del backend |
 | `make test` | Tests de Go |
-| `make verify` | Tests, vet, build/lint del frontend, compose, docs y secretos |
+| `make verify` | Tests, vet, build/lint del frontend, compose y secretos |
 | `make verify-full` | `verify` + smoke E2E (requiere el stack levantado) |
 | `make doctor` | Valida la VM antes de desplegar |
 | `make fix-perms` | `data/` 700 (archivos 600), `logs/` 750 (archivos 640) |
@@ -55,7 +55,6 @@ Para enviar logs reales, apunta el syslog del servidor a `127.0.0.1:514`
 
 ## Documentación
 
-- [`AGENTS.md`](AGENTS.md) — contexto completo, variables, API y reglas de trabajo.
 - [`docs/MANUAL_DESPLIEGUE_VM.md`](docs/MANUAL_DESPLIEGUE_VM.md) — despliegue en Ubuntu y Windows Server.
 - [`docs/MANUAL_PRUEBAS_VMWARE.md`](docs/MANUAL_PRUEBAS_VMWARE.md) — laboratorio de 3 VMs en VMware y casos de prueba P1–P10.
 - [`scripts/kpi_v2/README.md`](scripts/kpi_v2/README.md) — campaña de KPIs sobre la versión 2.1.0 y P3 con actividad legítima real.

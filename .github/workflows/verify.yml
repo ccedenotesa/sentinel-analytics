@@ -1,7 +1,7 @@
 name: verify
 
 # Ejecuta los sensores rápidos de `make verify` (Go test/vet, build/lint del
-# frontend, compose config, docs y secretos) en cada push y pull request.
+# frontend, compose config y secretos) en cada push y pull request.
 # El smoke E2E (`make verify-full`) necesita el stack levantado y no corre aquí.
 
 on:

@@ -3,7 +3,7 @@
 # Fase 1: dos réplicas de 130 episodios. Fase 2: reposo. Fase 3: carga (motor + 3 contenedores).
 set -uo pipefail
 K="$(cd "$(dirname "$0")" && pwd)"
-REPO="$(cd "$K/../.." && pwd)"; KPI="$REPO/scripts/kpi"   # ws_client.py y load.py son los de la campaña del 9-nov
+REPO="$(cd "$K/../.." && pwd)"; KPI="$K"   # ws_client.py y load.py: los mismos de la campaña del 9-nov
 O=${OUT_DIR:-~/kpi_campaign_v210_$(date +%Y%m%d)}
 mkdir -p "$O"
 cd "$REPO"

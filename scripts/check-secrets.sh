@@ -6,9 +6,8 @@ cd "$ROOT_DIR"
 
 fail=0
 warn=0
-BUNDLE_DIR="${ROOT_DIR}/dist/chat-context"
 
-echo "=== Secret and context-bundle checks ==="
+echo "=== Secret checks ==="
 
 check_mode() {
   local path="$1"
@@ -114,29 +113,6 @@ else
   warn=1
 fi
 scan_admin_pass
-
-if [[ -d "$BUNDLE_DIR" ]]; then
-  forbidden=$(find "$BUNDLE_DIR" -type f \( \
-    -name '.env' -o \
-    -name '.admin_pass' -o \
-    -name '.htpasswd' -o \
-    -name '*.pem' -o \
-    -name '*.key' -o \
-    -name '*.db' -o \
-    -name '*.db-wal' -o \
-    -name '*.db-shm' -o \
-    -name '*.log' \
-  \) -print)
-  if [[ -n "$forbidden" ]]; then
-    echo "[-] archivos prohibidos dentro de dist/chat-context:"
-    echo "$forbidden" | sed 's/^/    /'
-    fail=1
-  else
-    echo "[OK] dist/chat-context no contiene secretos, DB ni logs"
-  fi
-else
-  echo "[i] dist/chat-context no existe todavía; ejecuta 'make context'"
-fi
 
 if [[ -f "frontend/dist/index.html" ]]; then
   if [[ -n "${TOKEN:-}" ]] && grep -RIlF -- "$TOKEN" frontend/dist >/dev/null 2>&1; then

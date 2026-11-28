@@ -7,9 +7,9 @@ Scripts de la campaña que alimenta las Tablas 16 a 32 del Capítulo IV de la te
 
 Se copiaron el 2026-11-26 desde `Proyecto_titulacion/01_materiales/campana_v2.1.0/scripts/` (OneDrive). El único cambio son las rutas. Antes apuntaban a `~/Cibersecurity_Degree_Program/sentinel-analytics`. Ahora se calculan desde la ubicación del script y se pueden cambiar con `SENTINEL_ROOT`. `lab/kali/legit_real.sh` ganó además `FIN_SEGURO` (ver más abajo).
 
-## Qué cambia frente a la campaña del 2026-11-09 (`scripts/kpi/`)
+## Qué cambia frente a la campaña del 2026-11-09
 
-| | 2026-11-09 (`scripts/kpi/`) | v2.1.0 (`scripts/kpi_v2/`) |
+| | 2026-11-09 (en OneDrive, `evidencia_kpi_2026-11-09/`) | v2.1.0 (`scripts/kpi_v2/`) |
 |---|---|---|
 | Episodios por réplica | 70 | 130 |
 | Maliciosos | 40 (fuerza bruta, fuera de horario, usuario inexistente) | 50 (se suman 10 de `port_scan`: 15 bloqueos UFW en el mismo minuto) |
@@ -19,10 +19,12 @@ Se copiaron el 2026-11-26 desde `Proyecto_titulacion/01_materiales/campana_v2.1.
 | Cálculo | `analyze.py`, una réplica | `analyze_v2.py`, las dos réplicas, IC de Clopper-Pearson y controles de latencia negativa y alertas sin episodio |
 | Recursos | `pidstat` del motor | `pidstat` del motor y `docker stats` de los tres contenedores, en reposo y bajo carga |
 
-`ws_client.py` y `load.py` son los de `scripts/kpi/`, sin cambios de lógica.
+`ws_client.py` y `load.py` son los de la campaña del 9-nov, sin cambios de lógica (antes estaban en `scripts/kpi/`, retirado el 2026-11-27).
 
 | Script | Qué hace |
 |---|---|
+| `ws_client.py` | Se conecta al WebSocket a través de nginx y guarda cada alerta con su hora de recepción |
+| `load.py` | Genera la carga sostenida (70 % fallos SSH, 20 % accesos aceptados, 10 % `sudo`) |
 | `campana_v2.sh` | Orquesta las tres fases (dos réplicas de episodios, 10 min de reposo y 10 min de carga a 100 eventos/s) y al final llama a `analyze_v2.py` |
 | `driver_v2.py` | Escribe los 130 episodios en `logs/auth.log` en orden aleatorio y guarda la hoja de control. Variables: `SEED`, `GAP` (s entre episodios, def. 1,5) y `AUTH_LOG` |
 | `analyze_v2.py` | Cruza las hojas de control con las alertas y escribe `resultados_v2.json`. La tasa de FP usa solo la clase `legitimo` |

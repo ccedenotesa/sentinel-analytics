@@ -179,7 +179,7 @@ No usar estas frases sin una revisión legal específica:
 
 El subagente `cumplimiento-regulatorio` debe:
 
-1. Leer este documento, `AGENTS.md` (sección «Seguridad y LOPDP») y la pestaña
+1. Leer este documento, `README.md` y la pestaña
    `LopdpTab.tsx`.
 2. Distinguir siempre **encargado** y **responsable**, y **PSD** e
    **infraestructura crítica**.

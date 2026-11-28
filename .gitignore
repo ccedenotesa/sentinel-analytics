@@ -79,7 +79,8 @@ Thumbs.db
 desktop.ini
 *:Zone.Identifier
 
-# Documentación interna que se mantiene solo en local (retirada del repositorio el 2026-11-27)
+# Documentación interna e instrucciones para asistentes de IA: solo en local (fuera de Git desde 2026-11-27)
+AGENTS.md
 docs/chat/
 docs/CHANGELOG.md
 docs/DECISIONES.md

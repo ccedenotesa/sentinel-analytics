@@ -3,7 +3,7 @@
 SHELL := /usr/bin/env bash
 COMPOSE_CMD = COMPOSE_API_VERSION=1.51 docker compose
 
-.PHONY: help up down restart logs test bench simulate clean secrets rotate-secrets smoke verify verify-full doctor context check-docs check-secrets fix-perms
+.PHONY: help up down restart logs test bench simulate clean secrets rotate-secrets smoke verify verify-full doctor check-secrets fix-perms
 
 help:
 	@echo "Comandos disponibles:"
@@ -15,11 +15,10 @@ help:
 	@echo "  make logs         - Muestra los logs en vivo del backend"
 	@echo "  make test         - Ejecuta los tests unitarios en Go"
 	@echo "  make smoke        - Ejecuta los smoke tests E2E"
-	@echo "  make verify       - Sensores rápidos: tests, vet, build/lint, compose y docs"
+	@echo "  make verify       - Sensores rápidos: tests, vet, build/lint, compose y secretos"
 	@echo "  make verify-full  - verify + smoke E2E"
 	@echo "  make fix-perms    - Restringe permisos de data/ (700/600) y logs/ (750/640)"
 	@echo "  make doctor       - Valida requisitos de despliegue y configuración de la VM"
-	@echo "  make context      - Genera el bundle sanitizado para ChatGPT/Claude/Gemini"
 	@echo "  make bench        - Ejecuta los benchmarks de rendimiento del parser"
 	@echo "  make simulate     - Ejecuta simulación de tráfico y ataques (fuerza bruta, etc.)"
 	@echo "  make clean        - Detiene contenedores y limpia volúmenes"
@@ -48,12 +47,6 @@ verify-full: verify smoke
 
 doctor:
 	@bash scripts/doctor.sh
-
-context:
-	@bash scripts/build-chat-context.sh
-
-check-docs:
-	@bash scripts/check-docs.sh
 
 check-secrets:
 	@bash scripts/check-secrets.sh

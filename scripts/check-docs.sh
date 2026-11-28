@@ -56,15 +56,10 @@ echo "=== Doc consistency checks ==="
 
 for f in \
   AGENTS.md \
-  docs/HARNESS.md \
-  docs/ESTADO_PROYECTO.md \
-  docs/CHANGELOG.md \
-  docs/TECHNICAL.md \
-  docs/DECISIONES.md \
+  README.md \
+  docs/CUMPLIMIENTO_LOPDP.md \
   docs/MANUAL_DESPLIEGUE_VM.md \
-  docs/MANUAL_PRUEBAS_VMWARE.md \
-  docs/chat/CONTEXT_PACK.md \
-  docs/chat/PROMPTS.md; do
+  docs/MANUAL_PRUEBAS_VMWARE.md; do
   require_file "$f"
 done
 
@@ -91,14 +86,9 @@ require_text "docker-compose.yml" "SENTINEL_HTTPS_PORT"
 require_text "docker-compose.yml" "SENTINEL_SYSLOG_BIND_IP"
 require_text "docker-compose.yml" "SENTINEL_API_TOKEN"
 
-require_text "AGENTS.md" "docs/HARNESS.md"
 require_text "AGENTS.md" "GET /api/stats/summary"
 require_text "AGENTS.md" "GET /api/events/export"
-require_text "docs/TECHNICAL.md" "SENTINEL_ALLOWED_ORIGINS"
-require_text "docs/TECHNICAL.md" "GET /api/stats/summary"
-require_text "docs/TECHNICAL.md" "GET /api/events/export"
-require_text "docs/Manual_Visual_Sentinel_Analytics_EC.md" "4 vistas"
-require_text "docs/Manual_Visual_Sentinel_Analytics_EC.md" "RAT"
+require_text "AGENTS.md" "SENTINEL_ALLOWED_ORIGINS"
 require_text "docs/MANUAL_DESPLIEGUE_VM.md" "Ubuntu"
 require_text "docs/MANUAL_DESPLIEGUE_VM.md" "Windows Server"
 require_text "docs/MANUAL_DESPLIEGUE_VM.md" "WSL2"
@@ -112,21 +102,16 @@ if [[ -z "$APP_VERSION" ]]; then
   fail=1
 else
   require_text "AGENTS.md" "Versión: $APP_VERSION"
-  require_text "docs/ESTADO_PROYECTO.md" "**Versión:** $APP_VERSION"
-  require_text "docs/chat/CONTEXT_PACK.md" "Versión de aplicación: $APP_VERSION"
 fi
 
 while read -r route; do
   [[ -z "$route" ]] && continue
   require_text "AGENTS.md" "$route"
-  require_text "docs/TECHNICAL.md" "$route"
 done < <(grep -o '"/api/[a-z/-]*"' internal/api/server.go | tr -d '"' | sort -u)
 
 while read -r rule; do
   [[ -z "$rule" ]] && continue
   require_text "AGENTS.md" "$rule"
-  require_text "docs/ESTADO_PROYECTO.md" "$rule"
-  require_text "docs/Manual_Visual_Sentinel_Analytics_EC.md" "$rule"
 done < <(sed -n 's/^[[:space:]]*Name:[[:space:]]*"\([a-z_]*\)".*/\1/p' internal/alerts/rules.go)
 
 # DECISIONES.md conserva el contexto histórico de cada ADR: se excluye de estas búsquedas.

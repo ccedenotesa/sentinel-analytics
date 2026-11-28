@@ -17,16 +17,17 @@ contradice este archivo, gana el código fuente y debes actualizar la documentac
 ## Orden de fuentes de verdad
 
 1. Código y configuración ejecutable.
-2. `docs/TECHNICAL.md` para arquitectura y operación.
-3. `docs/ESTADO_PROYECTO.md` para el estado actual.
-4. `docs/CHANGELOG.md` para historial; no es una promesa de semver.
-5. `docs/DECISIONES.md` para decisiones y tradeoffs.
-6. `docs/MANUAL_DESPLIEGUE_VM.md` para Ubuntu/Windows.
-7. `docs/HARNESS.md` para el protocolo de agentes, sensores y gates.
+2. Este archivo (`AGENTS.md`) para arquitectura, variables, API y reglas.
+3. `docs/MANUAL_DESPLIEGUE_VM.md` para Ubuntu/Windows.
+4. `docs/MANUAL_PRUEBAS_VMWARE.md` para el laboratorio y los casos P1–P10.
+5. `docs/CUMPLIMIENTO_LOPDP.md` para la matriz LOPDP y de ciberseguridad.
 
 El código vive en el repositorio Git privado `ccedenotesa/sentinel-analytics`
-(remoto `origin`, SSH; rama `main`). `git log` es el historial de commits y
-`docs/CHANGELOG.md` el resumen legible; no inventes commits, ramas ni tags.
+(remoto `origin`, SSH; rama `main`). `git log` es el historial de cambios; no
+inventes commits, ramas ni tags. Desde el 2026-11-27 la documentación interna
+(`docs/CHANGELOG.md`, `DECISIONES.md`, `ESTADO_PROYECTO.md`, `HARNESS.md`,
+`TECHNICAL.md`, `Manual_Visual_Sentinel_Analytics_EC.md` y `docs/chat/`) se
+mantiene solo en local y está en `.gitignore`; la etiqueta `v2.1.0` todavía la incluye.
 CI (`.github/workflows/verify.yml`) ejecuta `make verify` en cada push.
 
 ## Stack
@@ -156,8 +157,7 @@ El backend no aplica CORS. El acceso de navegador es a través de nginx same-ori
 
 ## Reglas de trabajo para agentes
 
-1. Lee `AGENTS.md`, `docs/ESTADO_PROYECTO.md`, `docs/HARNESS.md` y el código
-   relevante antes de editar.
+1. Lee `AGENTS.md` y el código relevante antes de editar.
 2. No preguntes lo que se puede inferir del código.
 3. No edites `.env`, `config/.admin_pass`, `config/.htpasswd`, `config/certs/`,
    `data/sentinel.db` ni `logs/` sin autorización explícita.
@@ -165,9 +165,9 @@ El backend no aplica CORS. El acceso de navegador es a través de nginx same-ori
 5. No inventes versiones, rutas, variables, endpoints ni soporte de Windows.
 6. Usa `make verify` antes de declarar terminado un cambio de código.
 7. Usa `make verify-full` si tocaste Docker, nginx, auth, red o dependencias.
-8. Actualiza `docs/CHANGELOG.md` y, si cambia el estado, `docs/ESTADO_PROYECTO.md`.
-9. Si cambias contrato de API, variables o puertos, actualiza AGENTS, TECHNICAL y
-   el manual de despliegue en el mismo cambio.
+8. Describe el cambio en el mensaje del commit; `git log` es el historial.
+9. Si cambias contrato de API, variables o puertos, actualiza AGENTS y el manual
+   de despliegue en el mismo cambio.
 10. Si un paso no se puede verificar aquí, dilo y regístralo como pendiente.
 
 ## Sensores y puertas humanas
@@ -207,7 +207,7 @@ El backend no aplica CORS. El acceso de navegador es a través de nginx same-ori
 - Laboratorio VMware (3 VMs, casos P1–P10): `docs/MANUAL_PRUEBAS_VMWARE.md`,
   `lab/`, `scripts/collect-evidence.sh` y `scripts/lab-report.py`. Campaña repetida
   sobre la etiqueta `v2.1.0`: entorno A el 2026-11-24 (`scripts/kpi_v2/`) y P3 a P8 en
-  VMware el 2026-11-26 (P3 con `lab/kali/legit_real.sh`). Ver `docs/CHANGELOG.md`.
+  VMware el 2026-11-26 (P3 con `lab/kali/legit_real.sh`). Ver `scripts/kpi_v2/README.md`.
 - Bind y certificado por defecto son localhost; para VM hay que cambiarlos.
 - Sin validación comercial con una PYME.
 
@@ -227,11 +227,7 @@ El backend no aplica CORS. El acceso de navegador es a través de nginx same-ori
 
 ## Lecturas obligatorias
 
-- `docs/HARNESS.md` — guías, sensores, gates y contrato de tarea.
 - `docs/CUMPLIMIENTO_LOPDP.md` — matriz LOPDP/ciberseguridad y citas oficiales.
-- `docs/TECHNICAL.md` — arquitectura, API, datos y operación.
-- `docs/ESTADO_PROYECTO.md` — estado actual y pendientes.
-- `docs/CHANGELOG.md` — historial reconstruido.
-- `docs/DECISIONES.md` — topología dual, TLS, WSL2/Hyper-V y límites.
 - `docs/MANUAL_DESPLIEGUE_VM.md` — runbook Ubuntu/Windows.
-- `docs/chat/CONTEXT_PACK.md` — paquete para Chat externo.
+- `docs/MANUAL_PRUEBAS_VMWARE.md` — laboratorio VMware y casos P1–P10.
+- `scripts/kpi_v2/README.md` — campaña de indicadores sobre la versión 2.1.0.

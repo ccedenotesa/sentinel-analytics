@@ -56,12 +56,12 @@ Para enviar logs reales, apunta el syslog del servidor a `127.0.0.1:514`
 ## Documentación
 
 - [`AGENTS.md`](AGENTS.md) — contexto completo, variables, API y reglas de trabajo.
-- [`docs/TECHNICAL.md`](docs/TECHNICAL.md) — arquitectura y operación.
-- [`docs/ESTADO_PROYECTO.md`](docs/ESTADO_PROYECTO.md) — estado actual y pendientes.
 - [`docs/MANUAL_DESPLIEGUE_VM.md`](docs/MANUAL_DESPLIEGUE_VM.md) — despliegue en Ubuntu y Windows Server.
 - [`docs/MANUAL_PRUEBAS_VMWARE.md`](docs/MANUAL_PRUEBAS_VMWARE.md) — laboratorio de 3 VMs en VMware y casos de prueba P1–P10.
 - [`scripts/kpi_v2/README.md`](scripts/kpi_v2/README.md) — campaña de KPIs sobre la versión 2.1.0 y P3 con actividad legítima real.
-- [`docs/CHANGELOG.md`](docs/CHANGELOG.md) y [`docs/DECISIONES.md`](docs/DECISIONES.md).
+- [`docs/CUMPLIMIENTO_LOPDP.md`](docs/CUMPLIMIENTO_LOPDP.md) — matriz LOPDP y de ciberseguridad.
+
+El historial de cambios es `git log`. La documentación interna de trabajo (estado, decisiones, changelog, paquete para chat) se mantiene fuera del repositorio desde el 2026-11-27; la versión `v2.1.0` todavía la incluye.
 
 ## Datos personales
 

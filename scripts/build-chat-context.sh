@@ -21,8 +21,10 @@ copy_file() {
   cp "$ROOT_DIR/$rel" "$DEST/artifacts/$rel"
 }
 
-cp "$ROOT_DIR/docs/chat/CONTEXT_PACK.md" "$DEST/CONTEXT_PACK.md"
-cp "$ROOT_DIR/docs/chat/PROMPTS.md" "$DEST/PROMPTS.md"
+# docs/chat/ y la documentación interna se mantienen solo en local (fuera de Git desde 2026-11-27).
+for f in CONTEXT_PACK.md PROMPTS.md; do
+  if [[ -f "$ROOT_DIR/docs/chat/$f" ]]; then cp "$ROOT_DIR/docs/chat/$f" "$DEST/$f"; else echo "[WARN] falta docs/chat/$f; se omite del bundle"; fi
+done
 
 ARTIFACTS=(
   AGENTS.md
